@@ -76,6 +76,46 @@ test.describe("Panel admin (protegido)", () => {
     expect(respuesta.headers()["location"]).toContain("/admin/login");
   });
 
+  test("GET /admin/envios sin sesión responde 307 hacia /admin/login", async ({
+    request,
+  }) => {
+    // Fase B: el módulo de envíos es parte del panel — mismo portero, mismo
+    // contrato (fail-closed con o sin env vars de Supabase).
+    const respuesta = await request.get("/admin/envios", { maxRedirects: 0 });
+    expect(respuesta.status()).toBe(307);
+    expect(respuesta.headers()["location"]).toContain("/admin/login");
+  });
+
+  test("GET /admin/envios/clientes sin sesión responde 307 hacia /admin/login", async ({
+    request,
+  }) => {
+    const respuesta = await request.get("/admin/envios/clientes", {
+      maxRedirects: 0,
+    });
+    expect(respuesta.status()).toBe(307);
+    expect(respuesta.headers()["location"]).toContain("/admin/login");
+  });
+
+  test("GET /admin/envios/tarifas sin sesión responde 307 hacia /admin/login", async ({
+    request,
+  }) => {
+    const respuesta = await request.get("/admin/envios/tarifas", {
+      maxRedirects: 0,
+    });
+    expect(respuesta.status()).toBe(307);
+    expect(respuesta.headers()["location"]).toContain("/admin/login");
+  });
+
+  test("GET /admin/envios/cotizaciones sin sesión responde 307 hacia /admin/login", async ({
+    request,
+  }) => {
+    const respuesta = await request.get("/admin/envios/cotizaciones", {
+      maxRedirects: 0,
+    });
+    expect(respuesta.status()).toBe(307);
+    expect(respuesta.headers()["location"]).toContain("/admin/login");
+  });
+
   test("el redirect preserva la ruta original en ?next para volver tras el login", async ({
     page,
   }) => {
