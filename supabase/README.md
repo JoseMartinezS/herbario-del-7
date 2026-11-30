@@ -8,6 +8,7 @@ automáticamente al catálogo local `content/products.json` que ya conoce).
 | --- | --- |
 | `migration.sql` | Script de migración: crea la tabla `products`, los permisos, el bucket de imágenes y carga las 15 líneas actuales. **Se corre UNA vez.** |
 | `migration-2-categorias.sql` | Migración 2 (F2.5): crea la tabla `categories`, carga las 7 familias actuales y cambia `products.category` a una FK hacia `categories`. **Se corre DESPUÉS de `migration.sql`.** |
+| `migration-3-envios.sql` | Migración 3 (envíos a domicilio): crea `clientes`, `tarifas_envio` y `cotizaciones` (solo autenticado, sin política anónima — son datos personales) y siembra la tarifa base. **Se corre DESPUÉS de `migration-2-categorias.sql`.** |
 
 ---
 
@@ -113,6 +114,47 @@ productos). Esta migración:
 categories** — tenés que ver las 7 familias con sus nombres de siempre.
 El sitio sigue viéndose exactamente igual: recién cuando el panel (fase
 2.5) gestione categorías, empezarán a verse cambios nuevos acá.
+
+---
+
+## Envíos a domicilio: tablas `clientes`, `tarifas_envio` y `cotizaciones` (Fase A)
+
+El módulo de envíos a domicilio vive DENTRO del panel: un directorio de
+clientes (buscado por teléfono), la tarifa del dueño (precio por km +
+cargo base) y el historial de cotizaciones. Esta migración:
+
+1. **Crea la tabla `clientes`** (teléfono 10 dígitos único, nombre,
+   dirección y notas) con permisos **solo autenticado**: teléfono + nombre
+   + dirección son datos personales, así que es la PRIMERA familia del
+   repo SIN política anónima (la key pública no lee nada).
+2. **Crea la tabla `tarifas_envio`** (una sola fila, `id = 1` fijo): el
+   precio por km, el cargo base y la dirección base del dueño. Es "la
+   palanca" que edita el panel.
+3. **Crea la tabla `cotizaciones`** con SNAPSHOT de la dirección al
+   cotizar, los kilómetros y el costo del envío. **NUNCA** lleva
+   productos, totales ni pagos: el total de la venta lo posee Microsip y
+   jamás entra acá.
+4. **Siembra la tarifa base** con la dirección del dueño (Presidente
+   Carranza 119, Frontera, Coahuila) y el precio por km firmado (12.00).
+
+### Cómo correrla (el dueño, una vez)
+
+1. **Antes**: corré `migration.sql` y `migration-2-categorias.sql` si la
+   base todavía no los tiene (esta migración se suma a la misma base, en
+   orden, para tener un solo punto de partida).
+2. Entra a [supabase.com](https://supabase.com), abre el proyecto de
+   Herbario Del 7 y ve a **SQL Editor → New query**.
+3. Abrí `supabase/migration-3-envios.sql`, copiá **todo** su contenido,
+   pegalo en el editor y pulsá **Run**. En segundos debe decir "Success".
+
+> Igual que las anteriores, es **idempotente**: correrla dos veces no
+> rompe nada y no duplica clientes ni pisa la tarifa que ya editaste a
+> mano.
+
+**Para verificar que quedó activa:** en el menú lateral, **Table Editor →
+clientes** (vacía hasta que el panel cargue clientes), **→ tarifas_envio**
+(una sola fila con `id = 1` y la dirección del dueño) y **→ cotizaciones**
+(vacía hasta que cotices un envío).
 
 ---
 
