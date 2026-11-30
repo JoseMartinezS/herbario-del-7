@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { createSupabaseAuthClient } from "./supabase-auth-server";
-import { normalizarTelefono } from "./envios";
+import { normalizeSearchText } from "./admin-filters";
+import { normalizarTelefono, type GeocodificacionCandidato } from "./envios";
 
 /**
  * Capa de datos y validación del módulo de ENVÍOS a domicilio (Fase A).
@@ -191,6 +192,85 @@ export const cotizacionCreateSchema = z.object({
 
 export type CotizacionEntrada = z.infer<typeof cotizacionCreateSchema>;
 
+/**
+ * Tope de kilómetros de una cotización: 9999 km es absurdo para un reparto
+ * en auto (y con precio_km ≤ TARIFA_MAX mantiene el costo dentro de la
+ * columna numeric(10,2)). Espejo defensivo de TARIFA_MAX.
+ */
+export const KM_MAX = 9999;
+
+/**
+ * Gate del paso "Cotizar" (preview, SIN escritura): solo cliente + dirección.
+ * El kilómetro no se acepta del cliente — lo calcula el motor o lo tipea el
+ * dueño recién en el paso de guardar.
+ */
+export const cotizarPreviewSchema = z.object({
+  clienteId: z.uuid("El cliente no es válido."),
+  direccion: z
+    .string()
+    .trim()
+    .min(1, "La dirección es obligatoria.")
+    .max(
+      DIRECCION_CLIENTE_MAX,
+      `La dirección no debe pasar de ${DIRECCION_CLIENTE_MAX} caracteres.`,
+    ),
+});
+
+export type CotizarPreviewEntrada = z.infer<typeof cotizarPreviewSchema>;
+
+/**
+ * Gate del paso "Guardar cotización": cliente + dirección (snapshot) + km.
+ * El COSTO no se acepta del cliente: lo recalcula la action con las tarifas
+ * vigentes (calcularCostoEnvio). El km sí viaja — es el número que el dueño
+ * aceptó (del motor o tipeado a mano).
+ */
+export const cotizacionSaveSchema = z.object({
+  clienteId: z.uuid("El cliente no es válido."),
+  direccion: z
+    .string()
+    .trim()
+    .min(1, "La dirección es obligatoria.")
+    .max(
+      DIRECCION_CLIENTE_MAX,
+      `La dirección no debe pasar de ${DIRECCION_CLIENTE_MAX} caracteres.`,
+    ),
+  km: z
+    .number()
+    .min(0, "Los kilómetros no pueden ser negativos.")
+    .max(KM_MAX, `Los kilómetros no deben pasar de ${KM_MAX}.`),
+});
+
+export type CotizacionSaveEntrada = z.infer<typeof cotizacionSaveSchema>;
+
+/** Forma canónica de un UUID (los ids de clientes y cotizaciones). */
+const PATRON_UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** ¿El string tiene forma de UUID v4? (guard puro de ids de la URL/form). */
+export function esUuid(value: string): boolean {
+  return PATRON_UUID.test(value);
+}
+
+/**
+ * ¿Un candidato de geocodificación es AMBIGUO? Las señales de Pelias que la
+ * UI de "Cotizar" muestra como "verificá que el punto sea el correcto": un
+ * match por fallback (no por calle exacta), una precisión de centroide
+ * (centro de la calle/colonia, no la puerta) o una capa de localidad
+ * (matcheó el pueblo, no el domicilio).
+ */
+export function esCandidatoAmbiguo(
+  candidato: Pick<
+    GeocodificacionCandidato,
+    "matchType" | "accuracy" | "layer"
+  >,
+): boolean {
+  return (
+    candidato.matchType === "fallback" ||
+    candidato.accuracy === "centroid" ||
+    candidato.layer === "locality"
+  );
+}
+
 /* ============================================================================
  * Traducción de errores de Postgres → clave de banner (espejo de
  * traducirErrorCategoria en app/admin/categorias/actions.ts)
@@ -246,6 +326,8 @@ const MENSAJES_ERROR_ENVIOS: Record<string, string> = {
   "no-guardado": "No pudimos guardar. Inténtalo de nuevo en unos minutos.",
   "no-existe": "Ese registro ya no existe. Volvé a la lista y recargá.",
   red: "No pudimos conectar con la base. Revisá tu conexión e inténtalo de nuevo.",
+  "sin-tarifas":
+    "No hay tarifas de envío configuradas todavía. Corré la migración 3 en Supabase (SQL Editor) para sembrarlas; sin ellas no se puede calcular el costo.",
 };
 
 /** Toma el primer valor de un parámetro (por si viene repetido en la URL). */
@@ -326,25 +408,127 @@ export function echoTarifasDesdeParams(
 /** Filtro de estado de la lista de cotizaciones (los valores de la URL). */
 export type EstadoFiltroCotizaciones = "todas" | EstadoCotizacion;
 
+/** Tope defensivo de la búsqueda de clientes por nombre (espejo de
+ *  SEARCH_MAX_CHARS de admin-filters: una URL gigante no entra al render). */
+const BUSQUEDA_CLIENTES_MAX = 100;
+
 /** Parámetros del módulo de envíos, ya parseados y con defaults sanos. */
 export interface EnviosParams {
+  /** Filtro de estado de la lista de cotizaciones. Default: "pendiente"
+   *  (los pendientes son lo que el dueño ve al entrar — la adenda firmada
+   *  "ver los pendientes de un vistazo"). "todas" viaja explícita. */
   estado: EstadoFiltroCotizaciones;
+  /** Búsqueda de clientes por nombre (lista de clientes). "" = sin filtro. */
+  q: string;
 }
 
 /**
  * Parsea los searchParams propios del módulo de envíos. Igual que
- * parseAdminFilters: todo valor inválido cae a su default sin error. Hoy
- * el único filtro es `estado` (la lista de cotizaciones); si Fase B suma
- * más (búsqueda de clientes por nombre, …), se agregan acá — jamás en
- * lib/admin-filters.ts, que es un contrato firmado del panel de productos.
+ * parseAdminFilters: todo valor inválido cae a su default sin error. El
+ * default de `estado` es "pendiente" (la vista de entrada del historial);
+ * "todas" y los estados del ciclo viajan explícitos en la URL.
  */
 export function parseEnviosParams(
   params: Record<string, string | string[] | undefined>,
 ): EnviosParams {
   const estado = primerValor(params.estado);
   const estadoValido: EstadoFiltroCotizaciones =
-    estado !== undefined && esEstadoCotizacion(estado) ? estado : "todas";
-  return { estado: estadoValido };
+    estado !== undefined &&
+    (estado === "todas" || esEstadoCotizacion(estado))
+      ? estado
+      : "pendiente";
+  const q = (primerValor(params.q) ?? "").trim().slice(0, BUSQUEDA_CLIENTES_MAX);
+  return { estado: estadoValido, q };
+}
+
+/**
+ * Filtra el directorio por nombre (acentos y mayúsculas a la vista, misma
+ * normalización que el buscador del catálogo). Puro sobre la lista ya
+ * cargada; la paginación la arma la UI de Fase B.
+ */
+export function filtrarClientesPorNombre(
+  clientes: readonly Cliente[],
+  q: string,
+): Cliente[] {
+  const query = normalizeSearchText(q);
+  if (query === "") {
+    return [...clientes];
+  }
+  return clientes.filter((cliente) =>
+    normalizeSearchText(cliente.nombre).includes(query),
+  );
+}
+
+/**
+ * URL de la lista de clientes con SOLO la búsqueda no vacía (convención
+ * no-defaults del repo: sin filtro la URL es la pelada). Los espacios se
+ * codifican %20, como adminProductsHref.
+ */
+export function clientesHref(q: string): string {
+  const params = new URLSearchParams();
+  if (q !== "") {
+    params.set("q", q);
+  }
+  const query = params.toString();
+  return query === ""
+    ? "/admin/envios/clientes"
+    : `/admin/envios/clientes?${query.replace(/\+/g, "%20")}`;
+}
+
+/**
+ * URL de la lista de cotizaciones: `estado` viaja SOLO cuando no es el
+ * default ("pendiente" — la vista de entrada). "Todas" sí viaja explícita
+ * porque no es el default.
+ */
+export function cotizacionesHref(estado: EstadoFiltroCotizaciones): string {
+  const params = new URLSearchParams();
+  if (estado !== "pendiente") {
+    params.set("estado", estado);
+  }
+  const query = params.toString();
+  return query === ""
+    ? "/admin/envios/cotizaciones"
+    : `/admin/envios/cotizaciones?${query}`;
+}
+
+/** Resultado de la vista "Cotizar" (km/costo + aviso de ambigüedad), ya parseado. */
+export interface CotizacionResultadoParams {
+  /** Kilómetros calculados por el motor; null si no hay vista armada. */
+  km: number | null;
+  /** Costo calculado (max(cargoBase, km × precioKm)); null si no hay vista. */
+  costo: number | null;
+  /** ¿El candidato de geocodificación era ambiguo (aviso de confirmación)? */
+  aviso: boolean;
+  /** Etiqueta del candidato ambiguo (para que el dueño confirme el punto). */
+  lugar: string;
+  /** ¿El motor no pudo calcular y hay que ingresar km a mano? */
+  manual: boolean;
+}
+
+/** Número no negativo desde un param, o null si no parsea (basura de URL). */
+function numeroPositivoDesdeParam(raw: string | undefined): number | null {
+  if (raw === undefined || raw === "") {
+    return null;
+  }
+  const numero = Number(raw);
+  return Number.isFinite(numero) && numero >= 0 ? numero : null;
+}
+
+/**
+ * Parsea los searchParams del resultado de "Cotizar". Todo valor inválido
+ * (km "abc", costo negativo, aviso basura) cae a null/false sin error: una
+ * URL editada a mano jamás rompe la página.
+ */
+export function parseCotizacionResultado(
+  params: Record<string, string | string[] | undefined>,
+): CotizacionResultadoParams {
+  return {
+    km: numeroPositivoDesdeParam(primerValor(params.km)),
+    costo: numeroPositivoDesdeParam(primerValor(params.costo)),
+    aviso: primerValor(params.aviso) === "1",
+    lugar: (primerValor(params.lugar) ?? "").slice(0, 200),
+    manual: primerValor(params.manual) === "1",
+  };
 }
 
 /* ============================================================================

@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   clienteCreateSchema,
+  clientesHref,
   cotizacionCreateSchema,
+  cotizacionSaveSchema,
+  cotizacionesHref,
+  cotizarPreviewSchema,
   echoClienteDesdeParams,
   echoTarifasDesdeParams,
+  esCandidatoAmbiguo,
   esEstadoCotizacion,
+  esUuid,
+  filtrarClientesPorNombre,
   isClienteRow,
   isCotizacionRow,
   isTarifasEnvioRow,
@@ -13,6 +20,7 @@ import {
   mapRowToTarifasEnvio,
   mensajeErrorEnviosDesdeParams,
   mensajeOkEnviosDesdeParams,
+  parseCotizacionResultado,
   parseEnviosParams,
   tarifasUpdateSchema,
   traducirErrorEnvio,
@@ -304,14 +312,185 @@ describe("echoTarifasDesdeParams", () => {
  * ==========================================================================*/
 
 describe("parseEnviosParams", () => {
-  it("estado válido se respeta, basura cae a todas", () => {
+  it("estado válido se respeta, basura cae al default (pendiente)", () => {
     expect(parseEnviosParams({ estado: "entregado" })).toEqual({
       estado: "entregado",
+      q: "",
+    });
+    expect(parseEnviosParams({ estado: "cancelado" })).toEqual({
+      estado: "cancelado",
+      q: "",
+    });
+    expect(parseEnviosParams({ estado: "todas" })).toEqual({
+      estado: "todas",
+      q: "",
     });
     expect(parseEnviosParams({ estado: "borrador" })).toEqual({
-      estado: "todas",
+      estado: "pendiente",
+      q: "",
     });
-    expect(parseEnviosParams({})).toEqual({ estado: "todas" });
+    expect(parseEnviosParams({})).toEqual({ estado: "pendiente", q: "" });
+  });
+
+  it("q se trimea y recorta; sin q queda vacío", () => {
+    expect(parseEnviosParams({ q: "  María  " })).toEqual({
+      estado: "pendiente",
+      q: "María",
+    });
+    expect(parseEnviosParams({ q: "x".repeat(200) }).q).toHaveLength(100);
+    expect(parseEnviosParams({}).q).toBe("");
+  });
+});
+
+/* ============================================================================
+ * Gates de cotización (preview + guardar) y guards puros nuevos (Fase B)
+ * ==========================================================================*/
+
+describe("cotizarPreviewSchema / cotizacionSaveSchema", () => {
+  it("cotizarPreviewSchema acepta cliente y dirección sanos (sin km)", () => {
+    const resultado = cotizarPreviewSchema.parse({
+      clienteId: UUID,
+      direccion: "Calle X 119",
+    });
+    expect(resultado.direccion).toBe("Calle X 119");
+  });
+
+  it("cotizarPreviewSchema rechaza clienteId no UUID o dirección vacía", () => {
+    expect(
+      cotizarPreviewSchema.safeParse({ clienteId: "no", direccion: "X" })
+        .success,
+    ).toBe(false);
+    expect(
+      cotizarPreviewSchema.safeParse({ clienteId: UUID, direccion: "" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("cotizacionSaveSchema acepta km ≥ 0 y rechaza negativos o fuera de tope", () => {
+    expect(
+      cotizacionSaveSchema.safeParse({ clienteId: UUID, direccion: "X", km: 3.7 })
+        .success,
+    ).toBe(true);
+    expect(
+      cotizacionSaveSchema.safeParse({ clienteId: UUID, direccion: "X", km: 0 })
+        .success,
+    ).toBe(true);
+    expect(
+      cotizacionSaveSchema.safeParse({ clienteId: UUID, direccion: "X", km: -1 })
+        .success,
+    ).toBe(false);
+    expect(
+      cotizacionSaveSchema.safeParse({ clienteId: UUID, direccion: "X", km: 10000 })
+        .success,
+    ).toBe(false);
+  });
+});
+
+describe("esUuid", () => {
+  it("acepta UUID y rechaza basura", () => {
+    expect(esUuid(UUID)).toBe(true);
+    expect(esUuid("12345678-1234-1234-1234-123456789012")).toBe(true);
+    expect(esUuid("no-es-uuid")).toBe(false);
+    expect(esUuid("")).toBe(false);
+  });
+});
+
+describe("esCandidatoAmbiguo", () => {
+  const limpio = { matchType: "exact", accuracy: "point", layer: "address" };
+
+  it("un match limpio NO es ambiguo", () => {
+    expect(esCandidatoAmbiguo(limpio)).toBe(false);
+  });
+
+  it("fallback, centroid o locality son ambiguos", () => {
+    expect(esCandidatoAmbiguo({ ...limpio, matchType: "fallback" })).toBe(true);
+    expect(esCandidatoAmbiguo({ ...limpio, accuracy: "centroid" })).toBe(true);
+    expect(esCandidatoAmbiguo({ ...limpio, layer: "locality" })).toBe(true);
+  });
+});
+
+describe("filtrarClientesPorNombre", () => {
+  function clientesFixture() {
+    return [
+      mapRowToCliente(filaCliente),
+      mapRowToCliente({
+        ...filaCliente,
+        id: "00000000-0000-0000-0000-000000000001",
+        telefono: "8660000001",
+        nombre: "Juana López",
+      }),
+    ];
+  }
+
+  it("sin búsqueda devuelve todo (copia nueva)", () => {
+    expect(filtrarClientesPorNombre(clientesFixture(), "")).toHaveLength(2);
+    expect(filtrarClientesPorNombre(clientesFixture(), "   ")).toHaveLength(2);
+  });
+
+  it("matchea sin acentos ni mayúsculas", () => {
+    const resultado = filtrarClientesPorNombre(clientesFixture(), "juaNa");
+    expect(resultado).toHaveLength(1);
+    expect(resultado[0].nombre).toBe("Juana López");
+  });
+
+  it("sin coincidencias devuelve []", () => {
+    expect(filtrarClientesPorNombre(clientesFixture(), "zzz")).toHaveLength(0);
+  });
+});
+
+describe("clientesHref / cotizacionesHref", () => {
+  it("clientesHref: sin búsqueda es la URL pelada; con búsqueda codifica %20", () => {
+    expect(clientesHref("")).toBe("/admin/envios/clientes");
+    expect(clientesHref("Maria Lopez")).toBe(
+      "/admin/envios/clientes?q=Maria%20Lopez",
+    );
+  });
+
+  it("cotizacionesHref: el default pendiente va pelado; el resto lleva estado", () => {
+    expect(cotizacionesHref("pendiente")).toBe("/admin/envios/cotizaciones");
+    expect(cotizacionesHref("entregado")).toBe(
+      "/admin/envios/cotizaciones?estado=entregado",
+    );
+    expect(cotizacionesHref("todas")).toBe(
+      "/admin/envios/cotizaciones?estado=todas",
+    );
+  });
+});
+
+describe("parseCotizacionResultado", () => {
+  it("parsea km, costo y las banderas aviso/manual", () => {
+    expect(
+      parseCotizacionResultado({
+        km: "3.7",
+        costo: "44",
+        aviso: "1",
+        lugar: "Calle X",
+        manual: "1",
+      }),
+    ).toEqual({ km: 3.7, costo: 44, aviso: true, lugar: "Calle X", manual: true });
+  });
+
+  it("basura cae a null/false sin error", () => {
+    expect(parseCotizacionResultado({ km: "abc", costo: "-1", aviso: "si" })).toEqual({
+      km: null,
+      costo: null,
+      aviso: false,
+      lugar: "",
+      manual: false,
+    });
+    expect(parseCotizacionResultado({})).toEqual({
+      km: null,
+      costo: null,
+      aviso: false,
+      lugar: "",
+      manual: false,
+    });
+  });
+
+  it("lugar se recorta a 200 caracteres", () => {
+    expect(parseCotizacionResultado({ lugar: "x".repeat(500) }).lugar).toHaveLength(
+      200,
+    );
   });
 });
 
