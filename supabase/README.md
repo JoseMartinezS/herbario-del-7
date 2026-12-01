@@ -9,6 +9,7 @@ automáticamente al catálogo local `content/products.json` que ya conoce).
 | `migration.sql` | Script de migración: crea la tabla `products`, los permisos, el bucket de imágenes y carga las 15 líneas actuales. **Se corre UNA vez.** |
 | `migration-2-categorias.sql` | Migración 2 (F2.5): crea la tabla `categories`, carga las 7 familias actuales y cambia `products.category` a una FK hacia `categories`. **Se corre DESPUÉS de `migration.sql`.** |
 | `migration-3-envios.sql` | Migración 3 (envíos a domicilio): crea `clientes`, `tarifas_envio` y `cotizaciones` (solo autenticado, sin política anónima — son datos personales) y siembra la tarifa base. **Se corre DESPUÉS de `migration-2-categorias.sql`.** |
+| `migration-4-base-coordenadas.sql` | Migración 4 (base exacta del envío): agrega `lat_base`/`lon_base` a `tarifas_envio` y siembra las coordenadas exactas del negocio (26.9172097, -101.4583119). La base deja de geocodificarse. **Se corre DESPUÉS de `migration-3-envios.sql`.** |
 
 ---
 
@@ -155,6 +156,45 @@ cargo base) y el historial de cotizaciones. Esta migración:
 clientes** (vacía hasta que el panel cargue clientes), **→ tarifas_envio**
 (una sola fila con `id = 1` y la dirección del dueño) y **→ cotizaciones**
 (vacía hasta que cotices un envío).
+
+---
+
+## Base exacta por coordenadas: `lat_base` y `lon_base` (Fase A, corrección)
+
+La base del envío es el ORIGEN de toda ruta. Si se geocodifica la dirección
+de texto, el pin puede caer en un punto equivocado (le pasó al dueño en el
+smoke: el texto geocodificó mal). Esta migración fija el punto con las
+coordenadas EXACTAS del negocio tomadas de Google Maps:
+
+- **lat 26.9172097, lon -101.4583119** — Presidente Carranza 119, CP 25680,
+  Frontera, Coahuila.
+
+Desde acá la base ya no depende del geocodificador: si la fila lleva
+coordenadas, el motor las usa directo (determinista). La dirección de texto
+sigue en `direccion_base` como registro humano, pero no se geocodifica.
+
+### Cómo correrla (el dueño, una vez)
+
+1. **Antes**: corré `migration-3-envios.sql` si la base todavía no la tiene
+   (esta migración agrega columnas a `tarifas_envio`, que esa crea).
+2. Entra a [supabase.com](https://supabase.com), abre el proyecto de
+   Herbario Del 7 y ve a **SQL Editor → New query**.
+3. Abrí `supabase/migration-4-base-coordenadas.sql`, copiá **todo** su
+   contenido, pegalo en el editor y pulsá **Run**. En segundos debe decir
+   "Success".
+
+> Igual que las anteriores, es **idempotente**: correrla dos veces no rompe
+> nada, y no pisa una coordenada que ya hayas editado a mano.
+
+> ⚠️ **Orden de despliegue**: corré esta migración ANTES de desplegar el
+> código nuevo. El código lee `lat_base`/`lon_base`, así que hasta que la
+> columna exista, la lectura de tarifas falla (y el módulo de envíos muestra
+> error). Migración primero, deploy después.
+
+**Para verificar que quedó activa:** en el menú lateral, **Table Editor →
+tarifas_envio** — la fila `id = 1` tiene `lat_base` ≈ 26.917210 y `lon_base`
+≈ -101.458312 (las coordenadas exactas del dueño 26.9172097, -101.4583119;
+la columna `numeric(9,6)` las redondea a 6 decimales, sub-centímetro).
 
 ---
 

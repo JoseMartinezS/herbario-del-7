@@ -204,6 +204,11 @@ export default async function TarifasPage({
               El punto de partida de cada viaje: de acá se miden los
               kilómetros hasta el domicilio.
             </p>
+            {tarifas.latBase !== null && tarifas.lonBase !== null ? (
+              <p className="mt-1 inline-flex w-fit items-center gap-1.5 rounded-full bg-green-100 px-2.5 py-1 text-xs font-semibold text-green-800">
+                Base fijada por coordenadas exactas
+              </p>
+            ) : null}
           </div>
 
           <div>

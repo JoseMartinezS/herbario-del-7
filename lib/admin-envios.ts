@@ -59,8 +59,15 @@ export interface TarifasEnvio {
   precioKm: number;
   /** Cargo base en pesos (el piso por salir a repartir). */
   cargoBase: number;
-  /** Dirección base del dueño (origen del viaje). */
+  /** Dirección base del dueño (registro humano; se geocodifica solo si no
+   *  hay coordenadas exactas). */
   direccionBase: string;
+  /** Latitud EXACTA del negocio (migración 4). null = sin coords → se
+   *  geocodifica la dirección de texto. */
+  latBase: number | null;
+  /** Longitud EXACTA del negocio (migración 4). null = sin coords → se
+   *  geocodifica la dirección de texto. */
+  lonBase: number | null;
   updatedAt: string;
 }
 
@@ -552,6 +559,8 @@ const TARIFAS_ENVIO_SELECT = [
   "precio_km",
   "cargo_base",
   "direccion_base",
+  "lat_base",
+  "lon_base",
   "updated_at",
 ].join(",");
 
@@ -583,6 +592,8 @@ interface TarifasEnvioRow {
   precio_km: number;
   cargo_base: number;
   direccion_base: string;
+  lat_base?: unknown;
+  lon_base?: unknown;
   updated_at: string;
 }
 
@@ -600,6 +611,26 @@ interface CotizacionRow {
 /** Un número finito y no negativo (km, costo, tarifas). */
 function esNumeroNoNegativo(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+/** ¿Un valor es una latitud de base válida (number finito en [-90, 90])? */
+export function esLatitudBase(valor: unknown): valor is number {
+  return (
+    typeof valor === "number" &&
+    Number.isFinite(valor) &&
+    valor >= -90 &&
+    valor <= 90
+  );
+}
+
+/** ¿Un valor es una longitud de base válida (number finito en [-180, 180])? */
+export function esLongitudBase(valor: unknown): valor is number {
+  return (
+    typeof valor === "number" &&
+    Number.isFinite(valor) &&
+    valor >= -180 &&
+    valor <= 180
+  );
 }
 
 /** Validación estructural de una fila de clientes (tipos y formas). */
@@ -681,6 +712,8 @@ export function mapRowToTarifasEnvio(row: TarifasEnvioRow): TarifasEnvio {
     precioKm: row.precio_km,
     cargoBase: row.cargo_base,
     direccionBase: row.direccion_base,
+    latBase: esLatitudBase(row.lat_base) ? row.lat_base : null,
+    lonBase: esLongitudBase(row.lon_base) ? row.lon_base : null,
     updatedAt: row.updated_at,
   };
 }

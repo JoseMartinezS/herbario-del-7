@@ -149,6 +149,20 @@ export function coordenadaDesdeInput(
   return esPuntoCoordenada(punto) ? punto : null;
 }
 
+/**
+ * ¿La fila de tarifas lleva coordenadas EXACTAS de la base del dueño?
+ * (puro). Si latBase y lonBase forman un PuntoCoordenada válido, devuelve
+ * ese punto: la base es DETERMINISTA y se usa directo, sin geocodificar (la
+ * dirección de texto es solo el registro humano). Si falta alguno o está
+ * fuera de rango, devuelve null → el llamador cae al geocodificador.
+ */
+export function baseEsDeterminista(
+  tarifas: { latBase: number | null; lonBase: number | null },
+): PuntoCoordenada | null {
+  const punto = { lon: tarifas.lonBase ?? NaN, lat: tarifas.latBase ?? NaN };
+  return esPuntoCoordenada(punto) ? punto : null;
+}
+
 /* ============================================================================
  * Normalización de teléfono MX (puro)
  * ==========================================================================*/
@@ -390,6 +404,53 @@ export function mapearCandidatosGeocodificacion(
     });
   }
   return candidatos;
+}
+
+/* ============================================================================
+ * Resolución del punto base (preferencia de coordenadas + fallback geocoder)
+ * ==========================================================================*/
+
+/** Memo por proceso SOLO del fallback de geocodificación de la base (la
+ *  dirección base cambia ~nunca). Las coordenadas exactas no se memoizan:
+ *  son deterministas y ni tocan la red. */
+let cacheBase: { direccionBase: string; punto: PuntoCoordenada } | null = null;
+
+/**
+ * Resuelve el punto base del dueño con PREFERENCIA de coordenadas exactas:
+ * si la fila lleva latBase/lonBase válidos, los usa DIRECTOS (determinista,
+ * sin red — la base NO se geocodifica). Solo si faltan, geocodifica la
+ * dirección de texto con el foco (fallback, memoizado por dirección base).
+ * Nunca revienta: sin coords y sin geocodificador devuelve null, y el
+ * llamador ofrece km manual.
+ */
+export async function resolverPuntoBase(
+  tarifas: {
+    latBase: number | null;
+    lonBase: number | null;
+    direccionBase: string;
+  },
+  focoBase: PuntoCoordenada,
+): Promise<PuntoCoordenada | null> {
+  const determinista = baseEsDeterminista(tarifas);
+  if (determinista !== null) {
+    return determinista;
+  }
+
+  const { direccionBase } = tarifas;
+  if (cacheBase !== null && cacheBase.direccionBase === direccionBase) {
+    return cacheBase.punto;
+  }
+
+  const resultado = await geocodificarDireccion(direccionBase, focoBase);
+  if (!resultado.ok || resultado.candidatos.length === 0) {
+    return null;
+  }
+  const punto = {
+    lon: resultado.candidatos[0].lon,
+    lat: resultado.candidatos[0].lat,
+  };
+  cacheBase = { direccionBase, punto };
+  return punto;
 }
 
 /* ============================================================================

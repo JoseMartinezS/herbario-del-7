@@ -10,6 +10,7 @@ import {
   esPuntoCoordenada,
   geocodificarDireccion,
   pinesDeCandidatos,
+  resolverPuntoBase,
   type PinMapa,
   type PuntoCoordenada,
 } from "@/lib/envios";
@@ -50,9 +51,10 @@ import {
  * - El redirect de ÉXITO va FUERA del try/catch (redirect() lanza una señal
  *   interna de Next que no debe tragarse un catch).
  *
- * "Cotizar" (cotizarAction) es un PREVIEW sin escritura: geocodifica la base
- * (con un memo por proceso, cambia ~nunca) y el domicilio (SIEMPRE fresco),
- * mide los km y calcula el costo — y redirige con el resultado en la URL. Si
+ * "Cotizar" (cotizarAction) es un PREVIEW sin escritura: resuelve la base
+ * (coordenadas exactas si las hay; si no, geocodifica con memo por proceso,
+ * cambia ~nunca) y geocodifica el domicilio (SIEMPRE fresco), mide los km y
+ * calcula el costo — y redirige con el resultado en la URL. Si
  * el motor no puede (sin clave o fallo de red) redirige con `manual=1` para
  * que el dueño ingrese los km a mano: NUNCA un callejón sin salida.
  *
@@ -65,31 +67,21 @@ const RUTA_CLIENTES = "/admin/envios/clientes";
 const RUTA_TARIFAS = "/admin/envios/tarifas";
 const RUTA_COTIZACIONES = "/admin/envios/cotizaciones";
 
-/** Foco aproximado de Frontera, Coahuila (sesga la geocodificación de la
- *  base del dueño; el string de la dirección domina, esto solo desempata
- *  homónimos de otros estados). */
-const PUNTO_FOCO_BASE: PuntoCoordenada = { lon: -101.4521, lat: 26.9267 };
+/** Foco de geocodificación: las coordenadas exactas del negocio del dueño
+ *  (Google Maps). Se usa como foco de búsqueda del geocoder (solo para el
+ *  fallback, cuando la fila no lleva coordenadas) y como centro de respaldo
+ *  del mapa cuando no hay base calculada. */
+const PUNTO_FOCO_BASE: PuntoCoordenada = { lon: -101.4583119, lat: 26.9172097 };
 
-/** Memo por proceso SOLO de la geocodificación de la base (la dirección base
- *  cambia ~nunca). El domicilio del cliente se geocodifica SIEMPRE fresco. */
-let cacheBase: { direccionBase: string; punto: PuntoCoordenada } | null = null;
-
+/**
+ * Resuelve el punto base del dueño. Si la fila lleva coordenadas exactas
+ * (migración 4), se usan DIRECTAS — sin geocodificar, sin red, determinista.
+ * Solo si faltan se geocodifica la dirección de texto (con memo por proceso).
+ */
 async function obtenerPuntoBase(
-  direccionBase: string,
+  tarifas: TarifasEnvio,
 ): Promise<PuntoCoordenada | null> {
-  if (cacheBase !== null && cacheBase.direccionBase === direccionBase) {
-    return cacheBase.punto;
-  }
-  const resultado = await geocodificarDireccion(direccionBase, PUNTO_FOCO_BASE);
-  if (!resultado.ok || resultado.candidatos.length === 0) {
-    return null;
-  }
-  const punto = {
-    lon: resultado.candidatos[0].lon,
-    lat: resultado.candidatos[0].lat,
-  };
-  cacheBase = { direccionBase, punto };
-  return punto;
+  return resolverPuntoBase(tarifas, PUNTO_FOCO_BASE);
 }
 
 /**
@@ -319,7 +311,7 @@ export async function cotizarAction(formData: FormData): Promise<void> {
     lugar: string;
   } | null = null;
   try {
-    const base = await obtenerPuntoBase(tarifas.direccionBase);
+    const base = await obtenerPuntoBase(tarifas);
     if (base !== null) {
       const geo = await geocodificarDireccion(campos.data.direccion, base);
       if (geo.ok && geo.candidatos.length > 0) {
@@ -449,7 +441,7 @@ export async function buscarMapaAction(
   // no hay clave o la dirección base no geocodifica. El mapa no depende de la
   // clave para centrarse (los km a mano siguen disponibles).
   const base =
-    (await obtenerPuntoBase(tarifas.direccionBase)) ?? PUNTO_FOCO_BASE;
+    (await obtenerPuntoBase(tarifas)) ?? PUNTO_FOCO_BASE;
 
   const geo = await geocodificarDireccion(direccion, base);
   if (!geo.ok) {
@@ -500,7 +492,7 @@ export async function cotizarMapaAction(input: {
     return { ok: false, error: MENSAJE_MAPA_SIN_TARIFAS, manual: false };
   }
 
-  const base = await obtenerPuntoBase(tarifas.direccionBase);
+  const base = await obtenerPuntoBase(tarifas);
   if (base === null) {
     return { ok: false, error: MENSAJE_MAPA_MANUAL, manual: true };
   }
@@ -590,7 +582,7 @@ export async function guardarCotizacionAction(
   // igual que el flujo sin mapa — jamás un callejón sin salida.
   let km: number;
   if (destino !== null) {
-    const base = await obtenerPuntoBase(tarifas.direccionBase);
+    const base = await obtenerPuntoBase(tarifas);
     if (base === null) {
       km = numeroDesdeInput(kmCrudo);
     } else {

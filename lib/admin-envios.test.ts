@@ -10,6 +10,8 @@ import {
   echoTarifasDesdeParams,
   esCandidatoAmbiguo,
   esEstadoCotizacion,
+  esLatitudBase,
+  esLongitudBase,
   esUuid,
   filtrarClientesPorNombre,
   isClienteRow,
@@ -552,6 +554,35 @@ describe("isTarifasEnvioRow", () => {
     );
     expect(isTarifasEnvioRow(null)).toBe(false);
   });
+
+  it("NO rechaza la fila por coordenadas ausentes o malformadas (se anulan en el mapeo)", () => {
+    expect(isTarifasEnvioRow(filaTarifas)).toBe(true);
+    expect(
+      isTarifasEnvioRow({ ...filaTarifas, lat_base: "basura", lon_base: 999 }),
+    ).toBe(true);
+  });
+});
+
+describe("esLatitudBase / esLongitudBase", () => {
+  it("aceptan números finitos dentro de rango", () => {
+    expect(esLatitudBase(26.9172097)).toBe(true);
+    expect(esLatitudBase(-90)).toBe(true);
+    expect(esLatitudBase(90)).toBe(true);
+    expect(esLongitudBase(-101.4583119)).toBe(true);
+    expect(esLongitudBase(-180)).toBe(true);
+    expect(esLongitudBase(180)).toBe(true);
+  });
+
+  it("rechazan null, strings, NaN, Infinity y rangos fuera", () => {
+    expect(esLatitudBase(null)).toBe(false);
+    expect(esLatitudBase("26.9")).toBe(false);
+    expect(esLatitudBase(NaN)).toBe(false);
+    expect(esLatitudBase(91)).toBe(false);
+    expect(esLongitudBase(null)).toBe(false);
+    expect(esLongitudBase("-101.45")).toBe(false);
+    expect(esLongitudBase(Infinity)).toBe(false);
+    expect(esLongitudBase(-181)).toBe(false);
+  });
 });
 
 describe("isCotizacionRow", () => {
@@ -598,8 +629,43 @@ describe("mapeos snake → camel", () => {
       precioKm: 12,
       cargoBase: 0,
       direccionBase: "Presidente Carranza 119, Frontera",
+      latBase: null,
+      lonBase: null,
       updatedAt: "2026-11-04T12:00:00.000Z",
     });
+  });
+
+  it("mapRowToTarifasEnvio conserva coordenadas exactas válidas", () => {
+    expect(
+      mapRowToTarifasEnvio({
+        ...filaTarifas,
+        lat_base: 26.9172097,
+        lon_base: -101.4583119,
+      }),
+    ).toMatchObject({
+      latBase: 26.9172097,
+      lonBase: -101.4583119,
+    });
+  });
+
+  it("mapRowToTarifasEnvio trata coordenadas malformadas como null", () => {
+    expect(
+      mapRowToTarifasEnvio({
+        ...filaTarifas,
+        lat_base: "26.9",
+        lon_base: -101.4583119,
+      }),
+    ).toMatchObject({ latBase: null, lonBase: -101.4583119 });
+    expect(
+      mapRowToTarifasEnvio({
+        ...filaTarifas,
+        lat_base: 999,
+        lon_base: -101.4583119,
+      }),
+    ).toMatchObject({ latBase: null, lonBase: -101.4583119 });
+    expect(
+      mapRowToTarifasEnvio({ ...filaTarifas, lat_base: 26.9, lon_base: -181 }),
+    ).toMatchObject({ latBase: 26.9, lonBase: null });
   });
 
   it("mapRowToCotizacion mapea clienteId y entregadoAt null", () => {
