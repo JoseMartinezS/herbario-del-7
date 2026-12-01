@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BUSINESS } from "@/content/business";
+import { PANEL_HINT_COOKIE } from "@/lib/supabase-auth";
 import { IconWhatsApp } from "./icons";
 
 const NAV_LINKS = [
@@ -34,6 +35,7 @@ const MOBILE_LINK_IDLE = "text-green-800/80 hover:bg-cream-dark hover:text-green
 
 export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [mostrarPanel, setMostrarPanel] = useState(false);
   const pathname = usePathname();
 
   // Al navegar, el menú móvil se cierra solo. El pathname cambia "desde
@@ -45,6 +47,18 @@ export default function Header() {
     setPrevPathname(pathname);
     setMenuOpen(false);
   }
+
+  // La pista se lee después de hidratar para que SSR y cliente arranquen
+  // igual. Se relee al navegar para recoger el login/logout sin recargar.
+  useEffect(() => {
+    const hintPresente = document.cookie
+      .split(";")
+      .some((cookie) => cookie.trim() === `${PANEL_HINT_COOKIE}=1`);
+    const frame = window.requestAnimationFrame(() => {
+      setMostrarPanel(hintPresente);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname]);
 
   // Escape cierra el menú (restaura el foco al botón).
   useEffect(() => {
@@ -99,6 +113,23 @@ export default function Header() {
                 </li>
               );
             })}
+            {mostrarPanel ? (
+              <li>
+                <Link
+                  href="/admin"
+                  aria-current={
+                    isActive(pathname, "/admin") ? "page" : undefined
+                  }
+                  className={`${DESKTOP_LINK_BASE} ${
+                    isActive(pathname, "/admin")
+                      ? DESKTOP_LINK_ACTIVE
+                      : DESKTOP_LINK_IDLE
+                  }`}
+                >
+                  Panel
+                </Link>
+              </li>
+            ) : null}
           </ul>
         </nav>
 
@@ -166,6 +197,23 @@ export default function Header() {
               Escríbenos por WhatsApp
             </a>
           </li>
+          {mostrarPanel ? (
+            <li>
+              <Link
+                href="/admin"
+                aria-current={
+                  isActive(pathname, "/admin") ? "page" : undefined
+                }
+                className={`block ${MOBILE_LINK_BASE} ${
+                  isActive(pathname, "/admin")
+                    ? MOBILE_LINK_ACTIVE
+                    : MOBILE_LINK_IDLE
+                }`}
+              >
+                Panel
+              </Link>
+            </li>
+          ) : null}
         </ul>
       </nav>
     </header>

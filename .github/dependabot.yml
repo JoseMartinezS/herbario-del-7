@@ -14,6 +14,10 @@ updates:
       interval: "weekly"
     commit-message:
       prefix: "chore:"
+    groups:
+      deps-npm:
+        patterns:
+          - "*"
 
   - package-ecosystem: "github-actions"
     directory: "/"

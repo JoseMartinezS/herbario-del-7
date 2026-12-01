@@ -167,29 +167,31 @@ export default async function HomePage() {
       </section>
 
       {/* Destacados */}
-      <section className="border-y border-sand/60 bg-cream-dark/50 py-14 sm:py-16 lg:py-20">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <SectionHeading
-            title="Tres clásicos de la casa"
-            intro="Con lo que más nos piden abrimos esta muestra del catálogo."
-          />
-          <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((product) => (
-              <li key={product.slug} className="h-full">
-                <ProductCard product={product} categorias={categorias} />
-              </li>
-            ))}
-          </ul>
-          <p className="mt-8">
-            <Link
-              href="/catalogo"
-              className="text-base font-semibold text-green-800 underline decoration-gold-500 decoration-2 underline-offset-[6px] transition-colors hover:text-green-700"
-            >
-              Ver todo el catálogo
-            </Link>
-          </p>
-        </div>
-      </section>
+      {featured.length > 0 && (
+        <section className="border-y border-sand/60 bg-cream-dark/50 py-14 sm:py-16 lg:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
+            <SectionHeading
+              title="Los clásicos de la casa"
+              intro="Con lo que más nos piden abrimos esta muestra del catálogo."
+            />
+            <ul className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {featured.map((product) => (
+                <li key={product.slug} className="h-full">
+                  <ProductCard product={product} categorias={categorias} />
+                </li>
+              ))}
+            </ul>
+            <p className="mt-8">
+              <Link
+                href="/catalogo"
+                className="text-base font-semibold text-green-800 underline decoration-gold-500 decoration-2 underline-offset-[6px] transition-colors hover:text-green-700"
+              >
+                Ver todo el catálogo
+              </Link>
+            </p>
+          </div>
+        </section>
+      )}
 
       {/* Testimonios */}
       <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-16 lg:px-8 lg:py-20">

@@ -67,11 +67,14 @@ export const metadata: Metadata = {
 
 /** Mensajes del banner ?ok= (feedback tras guardar desde el formulario). */
 const MENSAJES_OK: Record<string, string> = {
-  creado: "Producto creado y publicado en el catálogo.",
-  guardado: "Cambios guardados: el sitio se actualiza al refrescarlo.",
+  creado:
+    "Producto creado y publicado en el catálogo. El sitio se actualiza enseguida; si al refrescar no ves el cambio, esperá un minuto y volvé a cargar.",
+  guardado:
+    "Cambios guardados: el sitio se actualiza enseguida; si al refrescar no ves el cambio, esperá un minuto y volvé a cargar.",
   retirado:
-    "Producto retirado del catálogo. Puedes volver a publicarlo cuando quieras.",
-  publicado: "Producto publicado de nuevo en el catálogo.",
+    "Producto retirado del catálogo. Puedes volver a publicarlo cuando quieras. El sitio se actualiza enseguida; si al refrescar no ves el cambio, esperá un minuto y volvé a cargar.",
+  publicado:
+    "Producto publicado de nuevo en el catálogo. El sitio se actualiza enseguida; si al refrescar no ves el cambio, esperá un minuto y volvé a cargar.",
 };
 
 /** Toma el primer valor de un parámetro (por si viene repetido). */
@@ -247,12 +250,6 @@ export default async function AdminPage({
           </span>
         ) : null}
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Link
-            href="/admin/categorias"
-            className="inline-flex items-center justify-center rounded-full border border-green-300 bg-transparent px-4 py-2.5 text-sm font-semibold text-green-800 transition-colors hover:border-green-400 hover:bg-green-50"
-          >
-            Categorías
-          </Link>
           <Link
             href="/admin/productos/nuevo"
             className="inline-flex items-center justify-center rounded-full bg-terracotta-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-700"

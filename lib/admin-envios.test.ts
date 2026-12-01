@@ -202,8 +202,12 @@ describe("traducirErrorEnvio", () => {
     expect(traducirErrorEnvio({ code: "23514" })).toBe("datos-invalidos");
   });
 
+  it("23503 (referencia inexistente) → no-existe", () => {
+    expect(traducirErrorEnvio({ code: "23503" })).toBe("no-existe");
+  });
+
   it("cualquier otro código o ausente → no-guardado", () => {
-    expect(traducirErrorEnvio({ code: "23503" })).toBe("no-guardado");
+    expect(traducirErrorEnvio({ code: "22001" })).toBe("no-guardado");
     expect(traducirErrorEnvio({ code: null })).toBe("no-guardado");
     expect(traducirErrorEnvio({})).toBe("no-guardado");
   });
