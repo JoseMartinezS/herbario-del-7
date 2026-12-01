@@ -119,6 +119,18 @@ export const ADMIN_ACTIVITY_COOKIE_OPTIONS = {
   maxAge: 30 * 24 * 60 * 60,
 } as const;
 
+/**
+ * Pista visible para el Header: solo indica que conviene mostrar el acceso
+ * al panel. No contiene ni valida sesión; el proxy sigue protegiendo /admin.
+ */
+export const PANEL_HINT_COOKIE = "panel_hint";
+
+/** Misma vida y seguridad de transporte que la actividad, pero legible por JS. */
+export const PANEL_HINT_COOKIE_OPTIONS = {
+  ...ADMIN_ACTIVITY_COOKIE_OPTIONS,
+  httpOnly: false,
+} as const;
+
 /** Solo dígitos, y con tope de 15 (cubre épocas hasta el año ~2286). */
 const PATRON_TIMESTAMP = /^\d{1,15}$/;
 

@@ -1,9 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   ADMIN_LOGIN_PATH,
+  PANEL_HINT_COOKIE,
+  PANEL_HINT_COOKIE_OPTIONS,
   getSupabaseAuthConfig,
   sanitizeNextPath,
   translateAuthError,
@@ -128,6 +131,10 @@ export async function loginAction(
   // al instante (el middleware la renueva en cada request a /admin).
   await resetAdminActivityCookie();
 
+  // Pista cosmética para el Header público; no reemplaza la sesión httpOnly.
+  const cookieStore = await cookies();
+  cookieStore.set(PANEL_HINT_COOKIE, "1", PANEL_HINT_COOKIE_OPTIONS);
+
   // Redirigir (fuera del try/catch) al destino saneado — re-saneado acá
   // porque el cliente pudo mandar cualquier cosa.
   redirect(sanitizeNextPath(input.nextPath));
@@ -149,6 +156,13 @@ export async function logoutAction(): Promise<void> {
   // rastro de la última visita (y un próximo login no hereda un timestamp
   // viejo que expiraría la sesión nueva al instante).
   await clearAdminActivityCookie();
+  const cookieStore = await cookies();
+  cookieStore.set({
+    name: PANEL_HINT_COOKIE,
+    value: "",
+    ...PANEL_HINT_COOKIE_OPTIONS,
+    maxAge: 0,
+  });
   redirect(ADMIN_LOGIN_PATH);
 }
 
