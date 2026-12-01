@@ -286,8 +286,8 @@ export function esCandidatoAmbiguo(
 /**
  * Traduce un error de Postgres a la clave de banner (?error=…). Espejo
  * del traductor de categorías: 23505 es la colisión de UNIQUE (teléfono
- * duplicado), 23514 el CHECK de la base (defensa del último muro), y el
- * resto cae a un fallo genérico.
+ * duplicado), 23514 el CHECK de la base (defensa del último muro), 23503
+ * una referencia que ya no existe, y el resto cae a un fallo genérico.
  */
 export function traducirErrorEnvio(error: { code?: string | null }): string {
   if (error.code === "23505") {
@@ -297,6 +297,10 @@ export function traducirErrorEnvio(error: { code?: string | null }): string {
   if (error.code === "23514") {
     // check_violation: un CHECK de la tabla (teléfono, km, costo, estado).
     return "datos-invalidos";
+  }
+  if (error.code === "23503") {
+    // foreign_key_violation: el registro referenciado ya no existe.
+    return "no-existe";
   }
   return "no-guardado";
 }

@@ -236,7 +236,7 @@ test.describe("Smoke del dueño: login real (requiere credenciales)", () => {
 
     // Interior post-login (F2.3): saludo + lista del catálogo.
     await expect(
-      page.getByRole("heading", { level: 1, name: "Panel de administración" }),
+      page.getByRole("heading", { level: 1, name: "Panel admin" }),
     ).toBeVisible();
     await expect(page.getByText(emailAdmin ?? "")).toBeVisible();
     await expect(
