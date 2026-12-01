@@ -26,6 +26,7 @@ import {
   parsePageParam,
 } from "@/lib/pagination";
 import { getCategoryList, nombreDeCategoria } from "@/lib/categories";
+import AdminNav from "@/components/AdminNav";
 import { logoutAction } from "./actions";
 
 /**
@@ -268,6 +269,10 @@ export default async function AdminPage({
           </form>
         </div>
       </header>
+
+      <div className="mt-4">
+        <AdminNav seccion="catalogo" />
+      </div>
 
       {/* Banner ?ok= (feedback tras guardar) — debajo del header compacto. */}
       {mensajeOk !== null ? (

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import AdminNav from "@/components/AdminNav";
 import { IconArrowLeft, IconLeaf } from "@/components/icons";
 import { ADMIN_LOGIN_PATH } from "@/lib/supabase-auth";
 import { getAuthenticatedUser } from "@/lib/supabase-auth-server";
@@ -81,9 +82,10 @@ export default async function CategoriasAdminPage({
 
   return (
     <section className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <AdminNav seccion="categorias" />
       <Link
         href="/admin"
-        className="inline-flex items-center gap-2 text-sm font-semibold text-green-800/80 underline-offset-4 transition-colors hover:text-green-800 hover:underline"
+        className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-green-800/80 underline-offset-4 transition-colors hover:text-green-800 hover:underline"
       >
         <IconArrowLeft className="h-4 w-4" />
         Volver al panel
