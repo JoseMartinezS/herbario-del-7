@@ -67,6 +67,89 @@ export function getEnviosMapConfig(): EnviosMapConfig | null {
 }
 
 /* ============================================================================
+ * Coordenadas y zona de reparto (puro)
+ * ==========================================================================*/
+
+/**
+ * Margen del rectángulo de búsqueda local, en GRADOS, alrededor de la base
+ * del dueño. 0.6° ≈ 66 km de radio (unos ~130 km de lado): lo bastante
+ * amplio para cubrir toda la zona de reparto (Frontera y alrededores) y lo
+ * bastante chico para matar los homónimos de otras ciudades — la queja
+ * firmada del dueño: "es un dolor de cabeza estar buscando y buscando".
+ * Tunable en UN solo lugar.
+ */
+export const SPAN_RECTANGULO_LOCAL_GRADOS = 0.6;
+
+/** Rectángulo de búsqueda local (los 4 lados del boundary.rect de Pelias). */
+export interface RectanguloLocal {
+  minLon: number;
+  minLat: number;
+  maxLon: number;
+  maxLat: number;
+}
+
+/**
+ * Construye el rectángulo de búsqueda de Pelias alrededor de la base del
+ * dueño (puro). Los 4 valores son los que Pelias espera como
+ * boundary.rect.min_lon / min_lat / max_lon / max_lat. No valida el span:
+ * el llamador usa la constante firmada (o un span válido en tests).
+ */
+export function construirRectanguloLocal(
+  base: PuntoCoordenada,
+  spanGrados: number,
+): RectanguloLocal {
+  // Redondeo a 6 decimales (~0.1 m): mata el ruido de punto flotante
+  // (26.9 - 0.6 = 26.299999999999997) sin perder precisión real.
+  const redondear = (valor: number) => Math.round(valor * 1_000_000) / 1_000_000;
+  return {
+    minLon: redondear(base.lon - spanGrados),
+    minLat: redondear(base.lat - spanGrados),
+    maxLon: redondear(base.lon + spanGrados),
+    maxLat: redondear(base.lat + spanGrados),
+  };
+}
+
+/**
+ * ¿Un valor tiene forma de PuntoCoordenada válido? (guard puro del gate de
+ * las actions). lat ∈ [-90, 90], lon ∈ [-180, 180], ambos finitos.
+ */
+export function esPuntoCoordenada(valor: unknown): valor is PuntoCoordenada {
+  if (typeof valor !== "object" || valor === null) {
+    return false;
+  }
+  const p = valor as Record<string, unknown>;
+  return (
+    typeof p.lon === "number" &&
+    Number.isFinite(p.lon) &&
+    p.lon >= -180 &&
+    p.lon <= 180 &&
+    typeof p.lat === "number" &&
+    Number.isFinite(p.lat) &&
+    p.lat >= -90 &&
+    p.lat <= 90
+  );
+}
+
+/**
+ * Parseo defensivo de coordenadas que viajan como strings del formulario
+ * (hidden inputs lon/lat). Devuelve un PuntoCoordenada o null si no cierran:
+ * un NaN, un vacío o un rango inválido nunca llega al motor de ruta.
+ */
+export function coordenadaDesdeInput(
+  lonCrudo: string,
+  latCrudo: string,
+): PuntoCoordenada | null {
+  const lonTexto = lonCrudo.trim();
+  const latTexto = latCrudo.trim();
+  // Number("") es 0, no NaN: un campo vacío NO es una coordenada.
+  if (lonTexto === "" || latTexto === "") {
+    return null;
+  }
+  const punto = { lon: Number(lonTexto), lat: Number(latTexto) };
+  return esPuntoCoordenada(punto) ? punto : null;
+}
+
+/* ============================================================================
  * Normalización de teléfono MX (puro)
  * ==========================================================================*/
 
@@ -150,6 +233,63 @@ export type GeocodificacionResultado =
   | { ok: true; candidatos: GeocodificacionCandidato[] }
   | { ok: false; error: string };
 
+/** Un candidato ya numerado y aplanado para el mapa del cliente (un pin). */
+export interface PinMapa {
+  /** Número de orden (1-based) para el globo del mapa. */
+  indice: number;
+  /** Etiqueta legible del candidato (tooltip/accesibilidad). */
+  label: string;
+  lon: number;
+  lat: number;
+  /** ¿Es un candidato aproximado (centroide/localidad/fallback)? */
+  ambiguo: boolean;
+}
+
+/**
+ * Convierte candidatos de geocodificación en pines numerados para el mapa
+ * (puro). El índice es 1-based (lo que ve el dueño en el globo); la
+ * ambigüedad la decide el predicado que pasa el llamador (esCandidatoAmbiguo
+ * de la capa de datos). No filtra: todo candidato con coordenadas válidas
+ * pasa tal cual.
+ */
+export function pinesDeCandidatos(
+  candidatos: readonly GeocodificacionCandidato[],
+  esAmbiguo: (candidato: GeocodificacionCandidato) => boolean,
+): PinMapa[] {
+  return candidatos.map((candidato, indice) => ({
+    indice: indice + 1,
+    label: candidato.label,
+    lon: candidato.lon,
+    lat: candidato.lat,
+    ambiguo: esAmbiguo(candidato),
+  }));
+}
+
+/**
+ * Query de geocodificación de Pelias (puro): el string de la dirección
+ * domina, y la base del dueño sesga TRES veces — focus.point (pesa el
+ * barrio), boundary.country (México) y boundary.rect (mata los homónimos de
+ * otras ciudades, la queja firmada del dueño). Testeable sin fetch.
+ */
+export function construirQueryGeocodificacion(
+  direccion: string,
+  base: PuntoCoordenada,
+  size: number,
+): string {
+  const rect = construirRectanguloLocal(base, SPAN_RECTANGULO_LOCAL_GRADOS);
+  const query = new URLSearchParams({
+    text: direccion,
+    "boundary.country": "MX",
+    "focus.point": `${base.lon},${base.lat}`,
+    "boundary.rect.min_lon": String(rect.minLon),
+    "boundary.rect.min_lat": String(rect.minLat),
+    "boundary.rect.max_lon": String(rect.maxLon),
+    "boundary.rect.max_lat": String(rect.maxLat),
+    size: String(size),
+  });
+  return query.toString();
+}
+
 /**
  * Busca una dirección MX contra Pelias (HeiGIT), enfocando cerca de la
  * base del dueño para que el barrio gane sobre homónimos de otros estados.
@@ -172,13 +312,7 @@ export async function geocodificarDireccion(
     };
   }
 
-  const query = new URLSearchParams({
-    text: direccion,
-    "boundary.country": "MX",
-    "focus.point": `${base.lon},${base.lat}`,
-    size: "5",
-  });
-  const endpoint = `${GEOCODING_URL}?${query.toString()}`;
+  const endpoint = `${GEOCODING_URL}?${construirQueryGeocodificacion(direccion, base, 5)}`;
 
   try {
     const response = await fetch(endpoint, {
