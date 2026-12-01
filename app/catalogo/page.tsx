@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BUSINESS } from "@/content/business";
 import { getCategoryList, nombreDeCategoria } from "@/lib/categories";
+import { parseCatalogQuery, searchCatalogProducts } from "@/lib/catalog-search";
 import type { Categoria } from "@/lib/types";
 import {
   getCategoriesWithCounts,
@@ -35,8 +36,23 @@ function descripcionDeCatalogo(categorias: readonly Categoria[]): string {
   return `Catálogo de Herbario Del 7: ${familias}. Con asesoría tradicional en Frontera, Coahuila.`;
 }
 
-export async function generateMetadata(): Promise<Metadata> {
-  const descripcion = descripcionDeCatalogo(await getCategoryList());
+interface CatalogoPageProps {
+  searchParams: Promise<{
+    categoria?: string | string[];
+    page?: string | string[];
+    q?: string | string[];
+  }>;
+}
+
+export async function generateMetadata({
+  searchParams,
+}: CatalogoPageProps): Promise<Metadata> {
+  const [{ q: rawQuery }, categorias] = await Promise.all([
+    searchParams,
+    getCategoryList(),
+  ]);
+  const query = parseCatalogQuery(rawQuery);
+  const descripcion = descripcionDeCatalogo(categorias);
   return {
     title: "Catálogo",
     description: descripcion,
@@ -45,6 +61,12 @@ export async function generateMetadata(): Promise<Metadata> {
       description: descripcion,
       url: "/catalogo",
     },
+    ...(query !== ""
+      ? {
+          alternates: { canonical: "/catalogo" },
+          robots: { index: false, follow: true },
+        }
+      : {}),
   };
 }
 
@@ -74,25 +96,42 @@ function parseCategory(
     : null;
 }
 
-interface CatalogoPageProps {
-  searchParams: Promise<{
-    categoria?: string | string[];
-    page?: string | string[];
-  }>;
-}
-
 export default async function CatalogoPage({
   searchParams,
 }: CatalogoPageProps) {
-  const { categoria, page } = await searchParams;
+  const { categoria, page, q: rawQuery } = await searchParams;
   const categorias = await getCategoryList();
   const active = parseCategory(categoria, categorias);
+  const query = parseCatalogQuery(rawQuery);
 
   const allProducts = await getProducts();
   const categoriesWithCounts = await getCategoriesWithCounts();
-  const products = active
+  const categoryProducts = active
     ? await getProductsByCategory(active)
     : allProducts;
+
+  // Composición firmada: categoría → q → paginación. Sin q no se ejecuta
+  // ninguna búsqueda y products conserva la lista y el orden de siempre.
+  const products =
+    query !== ""
+      ? searchCatalogProducts(categoryProducts, query, categorias)
+      : categoryProducts;
+
+  // Los chips refinan la búsqueda: sus conteos se calculan sobre TODOS los
+  // resultados de q, no sobre la categoría activa ni sobre el catálogo global.
+  const searchResults =
+    query !== ""
+      ? searchCatalogProducts(allProducts, query, categorias)
+      : allProducts;
+  const categoryOptions =
+    query !== ""
+      ? categoriesWithCounts.map((option) => ({
+          ...option,
+          count: searchResults.filter(
+            (product) => product.category === option.category,
+          ).length,
+        }))
+      : categoriesWithCounts;
 
   // Paginación (18 por página): el catálogo actual aún no llega a dos
   // páginas, así que el nav no se renderiza (null) — esto prepara el
@@ -106,13 +145,28 @@ export default async function CatalogoPage({
     CATALOGO_POR_PAGINA,
   );
 
-  const countLabel = active
-    ? `${products.length} ${
-        products.length === 1 ? "producto" : "productos"
-      } en ${nombreDeCategoria(categorias, active)}`
-    : `${products.length} ${
-        products.length === 1 ? "producto" : "productos"
-      }`;
+  const countLabel =
+    query !== ""
+      ? `${products.length} ${
+          products.length === 1 ? "producto" : "productos"
+        } para «${query}»${
+          active ? ` en ${nombreDeCategoria(categorias, active)}` : ""
+        }`
+      : active
+        ? `${products.length} ${
+            products.length === 1 ? "producto" : "productos"
+          } en ${nombreDeCategoria(categorias, active)}`
+        : `${products.length} ${
+            products.length === 1 ? "producto" : "productos"
+          }`;
+
+  const catalogBaseHref = active
+    ? `/catalogo?categoria=${active}`
+    : "/catalogo";
+  const paginationBaseHref =
+    query !== ""
+      ? `${catalogBaseHref}${active ? "&" : "?"}q=${encodeURIComponent(query)}`
+      : catalogBaseHref;
 
   return (
     <>
@@ -129,12 +183,44 @@ export default async function CatalogoPage({
       <section className="mx-auto max-w-6xl px-4 pb-14 sm:px-6 sm:pb-16 lg:px-8 lg:pb-20">
         <SprigDivider className="w-full" />
 
+        <form
+          method="get"
+          action="/catalogo"
+          role="search"
+          className="mt-8 flex flex-col gap-3 sm:flex-row"
+        >
+          <label htmlFor="q-catalogo" className="sr-only">
+            Buscar en el catálogo
+          </label>
+          <input
+            id="q-catalogo"
+            name="q"
+            type="search"
+            autoComplete="off"
+            inputMode="search"
+            enterKeyHint="search"
+            placeholder="Buscar en el mostrador…"
+            defaultValue={query}
+            className="h-10 min-w-0 flex-1 rounded-full border border-sand bg-white px-4 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+          />
+          {active ? (
+            <input type="hidden" name="categoria" value={active} />
+          ) : null}
+          <button
+            type="submit"
+            className="inline-flex h-10 shrink-0 touch-manipulation items-center justify-center rounded-full border border-green-300 bg-transparent px-5 text-sm font-semibold text-green-800 transition-colors hover:border-green-400 hover:bg-green-50"
+          >
+            Buscar
+          </button>
+        </form>
+
         <div className="mt-8">
           <CategoryFilter
             active={active}
-            options={categoriesWithCounts}
-            totalCount={allProducts.length}
+            options={categoryOptions}
+            totalCount={searchResults.length}
             categorias={categorias}
+            query={query}
           />
         </div>
 
@@ -153,24 +239,21 @@ export default async function CatalogoPage({
         ) : (
           <div className="mt-8 rounded-2xl border border-dashed border-sand bg-white/50 px-6 py-14 text-center sm:py-16">
             <p className="font-display text-xl font-semibold text-green-800">
-              {active
-                ? "Esta familia está en descanso"
-                : "El mostrador está en reposición"}
+              {query !== ""
+                ? `No encontramos «${query}» en el mostrador`
+                : active
+                  ? "Esta familia está en descanso"
+                  : "El mostrador está en reposición"}
             </p>
             <p className="mx-auto mt-3 max-w-md text-pretty text-sm leading-relaxed text-green-800/70">
-              {active
-                ? `Por ahora no hay productos publicados en ${nombreDeCategoria(categorias, active)}. Vuelve pronto: el mostrador se surte seguido.`
-                : "Por ahora no hay productos publicados. Escríbenos por WhatsApp si buscas algo en particular y te decimos qué hay en mostrador."}
+              {query !== ""
+                ? "Prueba con otra palabra o escríbenos: puede que lo tengamos en el mostrador aunque todavía no esté publicado."
+                : active
+                  ? `Por ahora no hay productos publicados en ${nombreDeCategoria(categorias, active)}. Vuelve pronto: el mostrador se surte seguido.`
+                  : "Por ahora no hay productos publicados. Escríbenos por WhatsApp si buscas algo en particular y te decimos qué hay en mostrador."}
             </p>
-            <p className="mt-6">
-              {active ? (
-                <Link
-                  href="/catalogo"
-                  className="text-base font-semibold text-green-800 underline decoration-gold-500 decoration-2 underline-offset-[6px] transition-colors hover:text-green-700"
-                >
-                  Ver todo el catálogo
-                </Link>
-              ) : (
+            {query !== "" ? (
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                 <a
                   href={BUSINESS.whatsapp.url}
                   target="_blank"
@@ -179,25 +262,42 @@ export default async function CatalogoPage({
                 >
                   Preguntar por WhatsApp
                 </a>
-              )}
-            </p>
+                <Link
+                  href="/catalogo"
+                  className="text-base font-semibold text-green-800 underline decoration-gold-500 decoration-2 underline-offset-[6px] transition-colors hover:text-green-700"
+                >
+                  Ver todo el catálogo
+                </Link>
+              </div>
+            ) : (
+              <p className="mt-6">
+                {active ? (
+                  <Link
+                    href="/catalogo"
+                    className="text-base font-semibold text-green-800 underline decoration-gold-500 decoration-2 underline-offset-[6px] transition-colors hover:text-green-700"
+                  >
+                    Ver todo el catálogo
+                  </Link>
+                ) : (
+                  <a
+                    href={BUSINESS.whatsapp.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-base font-semibold text-green-800 underline decoration-gold-500 decoration-2 underline-offset-[6px] transition-colors hover:text-green-700"
+                  >
+                    Preguntar por WhatsApp
+                  </a>
+                )}
+              </p>
+            )}
           </div>
         )}
 
-        {/* Paginación del listado (18 por página): null mientras el
-            catálogo no llegue a dos páginas — prepara el crecimiento
-            sin mostrar controles vacíos. El href base replica el
-            patrón inline de los chips: /catalogo pelado o
-            ?categoria=<slug>, y page solo viaja desde la 2. */}
+        {/* La base preserva categoría + q; page viaja solo desde la 2. */}
         <Paginacion
           paginaActual={paginaActual}
           totalPaginas={totalPaginas}
-          buildHref={(p) =>
-            buildPageHref(
-              active ? `/catalogo?categoria=${active}` : "/catalogo",
-              p,
-            )
-          }
+          buildHref={(p) => buildPageHref(paginationBaseHref, p)}
           className="mt-10"
         />
       </section>
