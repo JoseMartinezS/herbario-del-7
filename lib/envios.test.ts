@@ -2,11 +2,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   calcularCostoEnvio,
   calcularDistanciaKm,
+  construirQueryGeocodificacion,
+  construirRectanguloLocal,
+  coordenadaDesdeInput,
+  esPuntoCoordenada,
   extraerDistanciaMetros,
   geocodificarDireccion,
   getEnviosMapConfig,
   mapearCandidatosGeocodificacion,
   normalizarTelefono,
+  pinesDeCandidatos,
+  SPAN_RECTANGULO_LOCAL_GRADOS,
 } from "./envios";
 
 /**
@@ -196,6 +202,112 @@ describe("extraerDistanciaMetros", () => {
 });
 
 /* ============================================================================
+ * Zona de reparto + validación de coordenadas + pines (Fase C, puro)
+ * ==========================================================================*/
+
+describe("construirRectanguloLocal", () => {
+  it("arma el rectángulo alrededor de la base con el span pedido", () => {
+    expect(construirRectanguloLocal({ lon: -101.45, lat: 26.9 }, 0.6)).toEqual({
+      minLon: -102.05,
+      minLat: 26.3,
+      maxLon: -100.85,
+      maxLat: 27.5,
+    });
+  });
+
+  it("con span 0 devuelve las 4 esquinas en la propia base", () => {
+    expect(construirRectanguloLocal({ lon: -101.45, lat: 26.9 }, 0)).toEqual({
+      minLon: -101.45,
+      minLat: 26.9,
+      maxLon: -101.45,
+      maxLat: 26.9,
+    });
+  });
+
+  it("el span firmado da un radio local (~0.6°)", () => {
+    expect(SPAN_RECTANGULO_LOCAL_GRADOS).toBe(0.6);
+  });
+});
+
+describe("esPuntoCoordenada / coordenadaDesdeInput", () => {
+  it("acepta un punto válido y rechaza rangos fuera de lat/lon", () => {
+    expect(esPuntoCoordenada({ lon: -101.45, lat: 26.9 })).toBe(true);
+    expect(esPuntoCoordenada({ lon: 0, lat: 0 })).toBe(true);
+    expect(esPuntoCoordenada({ lon: -180, lat: -90 })).toBe(true);
+    expect(esPuntoCoordenada({ lon: 180, lat: 90 })).toBe(true);
+
+    expect(esPuntoCoordenada({ lon: -181, lat: 0 })).toBe(false);
+    expect(esPuntoCoordenada({ lon: 181, lat: 0 })).toBe(false);
+    expect(esPuntoCoordenada({ lon: 0, lat: -91 })).toBe(false);
+    expect(esPuntoCoordenada({ lon: 0, lat: 91 })).toBe(false);
+  });
+
+  it("rechaza no-números, NaN, Infinity y formas rotas", () => {
+    expect(esPuntoCoordenada(null)).toBe(false);
+    expect(esPuntoCoordenada("basura")).toBe(false);
+    expect(esPuntoCoordenada({ lon: "x", lat: 1 })).toBe(false);
+    expect(esPuntoCoordenada({ lon: NaN, lat: 0 })).toBe(false);
+    expect(esPuntoCoordenada({ lon: Infinity, lat: 0 })).toBe(false);
+    expect(esPuntoCoordenada({ lon: 1 })).toBe(false); // sin lat
+  });
+
+  it("coordenadaDesdeInput parsea strings válidos y rechaza vacíos/basura", () => {
+    expect(coordenadaDesdeInput("-101.45", "26.9")).toEqual({
+      lon: -101.45,
+      lat: 26.9,
+    });
+    expect(coordenadaDesdeInput("", "26.9")).toBeNull();
+    expect(coordenadaDesdeInput("-101.45", "")).toBeNull();
+    expect(coordenadaDesdeInput("abc", "26.9")).toBeNull();
+    expect(coordenadaDesdeInput("-101.45", "999")).toBeNull(); // lat fuera de rango
+  });
+});
+
+describe("pinesDeCandidatos", () => {
+  const candidatos = [
+    { label: "Calle A", matchType: "exact", accuracy: "point", layer: "address", lon: -101.45, lat: 26.9 },
+    { label: "Colonia B", matchType: "fallback", accuracy: "centroid", layer: "locality", lon: -101.5, lat: 26.95 },
+  ];
+
+  it("numera 1-based y aplana label + coordenadas", () => {
+    const pines = pinesDeCandidatos(candidatos, () => false);
+    expect(pines).toHaveLength(2);
+    expect(pines[0]).toEqual({
+      indice: 1,
+      label: "Calle A",
+      lon: -101.45,
+      lat: 26.9,
+      ambiguo: false,
+    });
+    expect(pines[1].indice).toBe(2);
+  });
+
+  it("deja la decisión de ambigüedad al predicado del llamador", () => {
+    const pines = pinesDeCandidatos(candidatos, (c) => c.matchType === "fallback");
+    expect(pines[0].ambiguo).toBe(false);
+    expect(pines[1].ambiguo).toBe(true);
+  });
+
+  it("devuelve [] sin candidatos", () => {
+    expect(pinesDeCandidatos([], () => false)).toEqual([]);
+  });
+});
+
+describe("construirQueryGeocodificacion", () => {
+  it("incluye focus.point, country y el rect local derivado de la base", () => {
+    const query = construirQueryGeocodificacion("Calle X 119", { lon: -101.45, lat: 26.9 }, 5);
+    expect(query).toContain("text=Calle+X+119");
+    expect(query).toContain("boundary.country=MX");
+    expect(query).toContain("focus.point=-101.45%2C26.9");
+    expect(query).toContain("boundary.rect.min_lon=-102.05");
+    expect(query).toContain("boundary.rect.min_lat=26.3");
+    expect(query).toContain("boundary.rect.max_lon=-100.85");
+    expect(query).toContain("boundary.rect.max_lat=27.5");
+    expect(query).toContain("size=5");
+  });
+});
+
+/* ============================================================================
  * Llamadas de red con fetch mockeado: contrato "nunca revienta"
  * ==========================================================================*/
 
@@ -265,6 +377,7 @@ describe("geocodificarDireccion", () => {
     const [url, opciones] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain("https://api.heigit.org/pelias/v1/search?");
     expect(url).toContain("boundary.country=MX");
+    expect(url).toContain("boundary.rect.min_lon=");
     expect(url).toContain("size=5");
     // HeiGIT espera la clave CRUDA (sin "Bearer").
     expect(opciones.headers).toMatchObject({ Authorization: "clave-de-prueba" });

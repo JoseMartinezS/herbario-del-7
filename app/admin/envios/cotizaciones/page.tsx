@@ -22,6 +22,7 @@ import {
   type EstadoCotizacion,
   type EstadoFiltroCotizaciones,
 } from "@/lib/admin-envios";
+import { formatoFecha } from "@/lib/formato-fecha";
 import { marcarCotizacionAction } from "../actions";
 
 /**
@@ -89,17 +90,6 @@ function badgeEstado(estado: EstadoCotizacion): {
           "rounded-full border border-sand bg-cream-dark px-2 py-0.5 text-xs font-medium text-green-800/60",
       };
   }
-}
-
-function formatoFecha(iso: string): string {
-  const fecha = new Date(iso);
-  if (Number.isNaN(fecha.getTime())) {
-    return iso;
-  }
-  return fecha.toLocaleString("es-MX", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
 }
 
 const CLASE_SUMMARY =

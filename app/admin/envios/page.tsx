@@ -16,29 +16,27 @@ import {
   mensajeErrorEnviosDesdeParams,
   mensajeOkEnviosDesdeParams,
   obtenerClientePorTelefono,
-  parseCotizacionResultado,
   type Cliente,
 } from "@/lib/admin-envios";
-import {
-  cotizarAction,
-  crearClienteAction,
-  guardarCotizacionAction,
-} from "./actions";
+import CotizarForm from "./CotizarForm";
+import { crearClienteAction } from "./actions";
 
 /**
- * "Cotizar" — el hogar del módulo de envíos (B1).
+ * "Cotizar" — el hogar del módulo de envíos (B1 + Fase C).
  *
- * 0 JS, como la familia de categorías: el flujo vive en la URL (searchParams)
- * y en Server Actions con PRG. Estados:
+ * La búsqueda por teléfono y el alta de cliente siguen siendo 0 JS (PRG con
+ * searchParams); la cotización ahora delega en <CotizarForm>, un componente
+ * cliente con el mapa Leaflet (Fase C). Estados:
  *   (a) sin teléfono → el formulario de búsqueda por número + el contador de
  *       pendientes (el dueño los ve de un vistazo, adenda firmada).
  *   (b) teléfono válido + cliente encontrado → ficha del cliente + formulario
- *       de cotización: dirección editable, "Cotizar" (preview por motor) y
- *       "Guardar cotización" (km a mano siempre disponible).
+ *       de cotización CON MAPA: "Buscar en el mapa" (geocodifica), pines
+ *       numerados, pin arrastrable, "Cotizar" (ruta base→pin) y "Guardar
+ *       cotización" (km a mano siempre disponible).
  *   (c) teléfono válido + sin cliente → alta inline (nombre, dirección, notas).
  *
- * El costo se RECALCULA en el server (guardarCotizacionAction): nunca se
- * confía en lo que trae el navegador.
+ * El costo se RECALCULA en el server (guardarCotizacionAction) — y, con
+ * coordenadas, también el km: nunca se confía en lo que trae el navegador.
  */
 
 export const metadata: Metadata = {
@@ -58,9 +56,6 @@ const CLASE_INPUT =
 
 const CLASE_BOTON_PRIMARIO =
   "inline-flex w-full items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 sm:w-auto";
-
-const CLASE_BOTON_SECUNDARIO =
-  "inline-flex w-full items-center justify-center rounded-full border border-green-300 bg-transparent px-6 py-3 text-base font-semibold text-green-800 transition-colors hover:border-green-400 hover:bg-green-50 sm:w-auto";
 
 export default async function EnviosPage({
   searchParams,
@@ -122,8 +117,8 @@ export default async function EnviosPage({
     }
   }
 
-  // Resultado de "Cotizar" (km/costo + aviso de ambigüedad + camino manual).
-  const resultado = parseCotizacionResultado(params);
+  // Dirección eco del PRG (tras un error de guardado) o la del cliente: es
+  // el valor inicial del formulario de cotización con mapa.
   const direccionEco = (primerParametro(params.direccion) ?? "").slice(
     0,
     DIRECCION_CLIENTE_MAX,
@@ -269,106 +264,13 @@ export default async function EnviosPage({
             ) : null}
           </div>
 
-          <form
-            action={guardarCotizacionAction}
-            className="mt-4 flex flex-col gap-4 rounded-2xl border border-sand/80 bg-white/70 p-4 sm:p-5"
-          >
-            <div>
-              <h2 className="font-display text-lg font-semibold text-green-800">
-                Cotizar envío
-              </h2>
-              <p className="mt-1 text-pretty text-sm leading-relaxed text-green-800/65">
-                Ajustá la dirección y calculá los kilómetros — o ingresalos a
-                mano si ya los sabés.
-              </p>
-            </div>
-
-            <input type="hidden" name="clienteId" value={cliente.id} />
-            <input type="hidden" name="telefono" value={cliente.telefono} />
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="envio-direccion"
-                className="text-sm font-semibold text-green-800"
-              >
-                Dirección de entrega
-              </label>
-              <input
-                id="envio-direccion"
-                name="direccion"
-                type="text"
-                required
-                maxLength={DIRECCION_CLIENTE_MAX}
-                defaultValue={direccionVista}
-                className={CLASE_INPUT}
-              />
-            </div>
-
-            {resultado.aviso && resultado.lugar !== "" ? (
-              <div
-                role="note"
-                className="rounded-xl border border-gold-300 bg-gold-50 px-4 py-3 text-pretty text-sm leading-relaxed text-gold-900"
-              >
-                <p className="font-semibold">
-                  Verificá que el punto sea el correcto.
-                </p>
-                <p className="mt-0.5">
-                  El mapa matcheó por aproximación: {resultado.lugar}
-                </p>
-              </div>
-            ) : null}
-
-            {resultado.manual ? (
-              <div
-                role="note"
-                className="rounded-xl border border-sand bg-cream-dark/60 px-4 py-3 text-pretty text-sm leading-relaxed text-green-800/75"
-              >
-                No pudimos calcular la distancia automáticamente — ingresá los
-                kilómetros.
-              </div>
-            ) : null}
-
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="envio-km"
-                className="text-sm font-semibold text-green-800"
-              >
-                Kilómetros
-              </label>
-              <input
-                id="envio-km"
-                name="km"
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={KM_MAX}
-                step="0.01"
-                defaultValue={resultado.km !== null ? String(resultado.km) : ""}
-                className="w-36 rounded-md border border-sand bg-white px-3.5 py-2.5 text-base tabular-nums text-green-900 transition-colors focus:border-green-600"
-              />
-              {resultado.costo !== null ? (
-                <p className="text-sm text-green-800/75">
-                  Costo estimado:{" "}
-                  <span className="font-semibold text-gold-800">
-                    ${resultado.costo} MXN
-                  </span>
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <button
-                type="submit"
-                formAction={cotizarAction}
-                className={CLASE_BOTON_SECUNDARIO}
-              >
-                Cotizar (calcular km)
-              </button>
-              <button type="submit" className={CLASE_BOTON_PRIMARIO}>
-                Guardar cotización
-              </button>
-            </div>
-          </form>
+          <CotizarForm
+            clienteId={cliente.id}
+            telefono={cliente.telefono}
+            direccionInicial={direccionVista}
+            direccionMax={DIRECCION_CLIENTE_MAX}
+            kmMax={KM_MAX}
+          />
         </>
       ) : (
         /* --- (c) sin cliente: alta inline --- */
