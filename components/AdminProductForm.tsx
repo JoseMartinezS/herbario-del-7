@@ -150,6 +150,8 @@ export default function AdminProductForm(props: AdminProductFormProps) {
 
   const nameValue = watch("name");
   const shortDescriptionLength = watch("shortDescription").length;
+  const statusValue = watch("status");
+  const featuredValue = watch("featured");
   const slugPreview = slugify(nameValue);
 
   function handleFileChange(file: File | null): void {
@@ -415,7 +417,7 @@ export default function AdminProductForm(props: AdminProductFormProps) {
             Destacar en el inicio
           </span>
           <span className="text-xs leading-relaxed text-green-800/65">
-            Aparece en «Los más pedidos de la casa» de la portada.
+            Aparece en «Los clásicos de la casa» de la portada.
           </span>
         </span>
         <span className="relative inline-flex h-6 w-11 shrink-0 items-center">
@@ -459,6 +461,12 @@ export default function AdminProductForm(props: AdminProductFormProps) {
               </span>
             </label>
           </div>
+          {statusValue === "retired" && featuredValue ? (
+            <p className="text-xs leading-relaxed text-terracotta-800">
+              Ojo: el producto está retirado. Aunque lo destaques, no aparecerá
+              en el inicio hasta que lo publiques de nuevo.
+            </p>
+          ) : null}
           <p className="text-xs leading-relaxed text-green-800/65">
             Retirar lo esconde del catálogo público sin borrar la ficha: puedes
             volver a publicarlo cuando quieras. Nada se borra.
