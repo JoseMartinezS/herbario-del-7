@@ -29,6 +29,8 @@ interface CategoryFilterProps {
   totalCount: number;
   /** Categorías vigentes: el tinte del chip activo (estiloDeCategoria). */
   categorias: readonly Categoria[];
+  /** Búsqueda vigente: viaja en cada chip y cambiar de familia vuelve a página 1. */
+  query: string;
 }
 
 /** Base común de cada chip: mismo grosor de borde activo/inactivo para
@@ -49,18 +51,26 @@ function ChipCount({ count }: { count: number }) {
   );
 }
 
+/** URL sin page: refinar una búsqueda siempre arranca en la primera página. */
+function categoryHref(category: string | null, query: string): string {
+  const base = category === null ? "/catalogo" : `/catalogo?categoria=${category}`;
+  if (query === "") return base;
+  return `${base}${category === null ? "?" : "&"}q=${encodeURIComponent(query)}`;
+}
+
 export default function CategoryFilter({
   active,
   options,
   totalCount,
   categorias,
+  query,
 }: CategoryFilterProps) {
   return (
     <nav aria-label="Filtrar catálogo por categoría">
       <ul className="flex flex-wrap gap-2.5">
         <li>
           <Link
-            href="/catalogo"
+            href={categoryHref(null, query)}
             aria-current={active === null ? "page" : undefined}
             className={
               active === null
@@ -77,7 +87,7 @@ export default function CategoryFilter({
           return (
             <li key={category}>
               <Link
-                href={`/catalogo?categoria=${category}`}
+                href={categoryHref(category, query)}
                 aria-current={isActive ? "page" : undefined}
                 className={
                   isActive
