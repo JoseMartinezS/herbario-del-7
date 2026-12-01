@@ -6,7 +6,11 @@ import { getAuthenticatedUser } from "@/lib/supabase-auth-server";
 import {
   calcularCostoEnvio,
   calcularDistanciaKm,
+  coordenadaDesdeInput,
+  esPuntoCoordenada,
   geocodificarDireccion,
+  pinesDeCandidatos,
+  type PinMapa,
   type PuntoCoordenada,
 } from "@/lib/envios";
 import {
@@ -364,6 +368,155 @@ export async function cotizarAction(formData: FormData): Promise<void> {
   );
 }
 
+/* ============================================================================
+ * Mapa de cotización (Fase C): buscar + cotizar con coordenadas.
+ *
+ * A diferencia del PRG de Fase B, estos dos pasos usan el patrón
+ * client-action-returns-value (como AdminProductForm): devuelven un
+ * resultado TIPADO en vez de redirigir, porque el flujo del mapa es
+ * interactivo (geocodificar → ver pines → arrastrar → recalcular). El SAVE
+ * sigue siendo PRG con banners (guardarCotizacionAction).
+ *
+ * Regla firme que NO cambia: la clave de OpenRouteService jamás llega al
+ * cliente. Estas actions corren en el server y devuelven SOLO coordenadas
+ * (base + pines) y números (km/costo). El navegador no habla con el mapa.
+ * ==========================================================================*/
+
+/** Mensajes inline del flujo de mapa (el SAVE usa los banners PRG de siempre). */
+const MENSAJE_MAPA_NO_SESION =
+  "Tu sesión expiró. Vuelve a entrar e inténtalo de nuevo.";
+const MENSAJE_MAPA_SIN_CONFIG =
+  "El acceso al panel no está configurado en este entorno. Revisa las variables de Supabase.";
+const MENSAJE_MAPA_SIN_TARIFAS =
+  "No hay tarifas de envío configuradas todavía. Corré la migración 3 en Supabase.";
+const MENSAJE_MAPA_RED =
+  "No pudimos conectar con la base. Revisá tu conexión e inténtalo de nuevo.";
+const MENSAJE_MAPA_DATOS =
+  "Algún dato no pasa la validación. Revisá los campos e intentá de nuevo.";
+const MENSAJE_MAPA_MANUAL =
+  "No pudimos calcular la distancia automáticamente — marcá el punto en el mapa o ingresá los kilómetros a mano.";
+
+/** Resultado de "Buscar en el mapa": base + pines numerados (o camino manual). */
+export type BuscarMapaResultado =
+  | {
+      ok: true;
+      /** Punto de la base del dueño (origen), para centrar el mapa. */
+      base: PuntoCoordenada;
+      /** Candidatos de la geocodificación, ya numerados para los globos. */
+      pines: PinMapa[];
+      /** true = sin clave / geocodificación falló: el dueño coloca el pin a mano. */
+      manual: boolean;
+    }
+  | { ok: false; error: string };
+
+/** Resultado de "Cotizar" con coordenadas finales (km + costo del preview). */
+export type CotizarMapaResultado =
+  | { ok: true; km: number; costo: number }
+  | { ok: false; error: string; manual: boolean };
+
+/**
+ * Geocodifica la dirección tipeada y devuelve la base + los candidatos para
+ * que el mapa los pinte. El mapa se renderiza SIEMPRE: sin clave o sin
+ * candidatos devuelve { ok: true, manual: true } con la base de respaldo
+ * (Frontera), y el dueño coloca el pin a mano — jamás un callejón sin salida.
+ */
+export async function buscarMapaAction(
+  input: { direccion: string },
+): Promise<BuscarMapaResultado> {
+  if ((await getAuthenticatedUser()) === null) {
+    return { ok: false, error: MENSAJE_MAPA_NO_SESION };
+  }
+  if (getSupabaseAuthConfig() === null) {
+    return { ok: false, error: MENSAJE_MAPA_SIN_CONFIG };
+  }
+
+  const direccion = input.direccion.trim();
+  if (direccion === "" || direccion.length > DIRECCION_CLIENTE_MAX) {
+    return { ok: false, error: MENSAJE_MAPA_DATOS };
+  }
+
+  let tarifas: TarifasEnvio | null = null;
+  try {
+    tarifas = await obtenerTarifas();
+  } catch {
+    return { ok: false, error: MENSAJE_MAPA_RED };
+  }
+  if (tarifas === null) {
+    return { ok: false, error: MENSAJE_MAPA_SIN_TARIFAS };
+  }
+
+  // Base para el mapa: la geocodificada, con respaldo al foco de Frontera si
+  // no hay clave o la dirección base no geocodifica. El mapa no depende de la
+  // clave para centrarse (los km a mano siguen disponibles).
+  const base =
+    (await obtenerPuntoBase(tarifas.direccionBase)) ?? PUNTO_FOCO_BASE;
+
+  const geo = await geocodificarDireccion(direccion, base);
+  if (!geo.ok) {
+    return { ok: true, base, pines: [], manual: true };
+  }
+  const pines = pinesDeCandidatos(geo.candidatos, esCandidatoAmbiguo);
+  return { ok: true, base, pines, manual: pines.length === 0 };
+}
+
+/**
+ * Mide la ruta base → coordenadas finales del pin y devuelve el preview
+ * km + costo. El costo se calcula ACÁ con las tarifas vigentes (nunca se
+ * confía en el cliente). Sin clave / sin ruta → { ok: false, manual: true }
+ * para que el dueño ingrese los km a mano.
+ */
+export async function cotizarMapaAction(input: {
+  clienteId: string;
+  direccion: string;
+  lon: number;
+  lat: number;
+}): Promise<CotizarMapaResultado> {
+  if ((await getAuthenticatedUser()) === null) {
+    return { ok: false, error: MENSAJE_MAPA_NO_SESION, manual: false };
+  }
+  if (getSupabaseAuthConfig() === null) {
+    return { ok: false, error: MENSAJE_MAPA_SIN_CONFIG, manual: false };
+  }
+
+  if (!esUuid(input.clienteId)) {
+    return { ok: false, error: MENSAJE_MAPA_DATOS, manual: false };
+  }
+  const direccion = input.direccion.trim();
+  if (direccion === "" || direccion.length > DIRECCION_CLIENTE_MAX) {
+    return { ok: false, error: MENSAJE_MAPA_DATOS, manual: false };
+  }
+  const destino = { lon: input.lon, lat: input.lat };
+  if (!esPuntoCoordenada(destino)) {
+    return { ok: false, error: MENSAJE_MAPA_DATOS, manual: false };
+  }
+
+  let tarifas: TarifasEnvio | null = null;
+  try {
+    tarifas = await obtenerTarifas();
+  } catch {
+    return { ok: false, error: MENSAJE_MAPA_RED, manual: false };
+  }
+  if (tarifas === null) {
+    return { ok: false, error: MENSAJE_MAPA_SIN_TARIFAS, manual: false };
+  }
+
+  const base = await obtenerPuntoBase(tarifas.direccionBase);
+  if (base === null) {
+    return { ok: false, error: MENSAJE_MAPA_MANUAL, manual: true };
+  }
+
+  const dist = await calcularDistanciaKm(base, destino);
+  if (!dist.ok) {
+    return { ok: false, error: MENSAJE_MAPA_MANUAL, manual: true };
+  }
+  const km = Math.round(dist.km * 100) / 100;
+  return {
+    ok: true,
+    km,
+    costo: calcularCostoEnvio(km, tarifas.precioKm, tarifas.cargoBase),
+  };
+}
+
 /** Guarda la cotización (nace pendiente). El costo se RECALCULA acá con las
  *  tarifas vigentes: el cliente solo aporta km + dirección + cliente. */
 export async function guardarCotizacionAction(
@@ -381,18 +534,31 @@ export async function guardarCotizacionAction(
   const direccionCruda = String(formData.get("direccion") ?? "");
   const kmCrudo = String(formData.get("km") ?? "");
 
-  const campos = cotizacionSaveSchema.safeParse({
-    clienteId,
-    direccion: direccionCruda,
-    km: numeroDesdeInput(kmCrudo),
-  });
-  if (!campos.success) {
+  // Coordenadas finales del pin (opcionales). Si vienen válidas, el km se
+  // RECALCULA por ruta en el server — el costo jamás se confía al cliente.
+  const destino = coordenadaDesdeInput(
+    String(formData.get("lon") ?? ""),
+    String(formData.get("lat") ?? ""),
+  );
+
+  // Gate de cliente + dirección (el km se resuelve después: depende de si
+  // hay coordenadas). Misma forma de validación que cotizacionSaveSchema.
+  if (!esUuid(clienteId)) {
     redirect(
       urlConResultado(RUTA_ENVIOS, {
         error: "datos-invalidos",
         tel: echoTelefono(telefono),
         direccion: direccionCruda.slice(0, DIRECCION_CLIENTE_MAX),
-        km: kmCrudo.slice(0, 16),
+      }),
+    );
+  }
+  const direccion = direccionCruda.trim();
+  if (direccion === "" || direccion.length > DIRECCION_CLIENTE_MAX) {
+    redirect(
+      urlConResultado(RUTA_ENVIOS, {
+        error: "datos-invalidos",
+        tel: echoTelefono(telefono),
+        direccion: direccionCruda.slice(0, DIRECCION_CLIENTE_MAX),
       }),
     );
   }
@@ -405,8 +571,7 @@ export async function guardarCotizacionAction(
       urlConResultado(RUTA_ENVIOS, {
         error: "red",
         tel: echoTelefono(telefono),
-        direccion: campos.data.direccion,
-        km: String(campos.data.km),
+        direccion,
       }),
     );
   }
@@ -415,23 +580,57 @@ export async function guardarCotizacionAction(
       urlConResultado(RUTA_ENVIOS, {
         error: "sin-tarifas",
         tel: echoTelefono(telefono),
-        direccion: campos.data.direccion,
-        km: String(campos.data.km),
+        direccion,
+      }),
+    );
+  }
+
+  // km final: coordenadas (ruta server) si vienen; si no, el km tipeado. Si
+  // la ruta falla con coordenadas presentes, se cae al km tipeado (manual),
+  // igual que el flujo sin mapa — jamás un callejón sin salida.
+  let km: number;
+  if (destino !== null) {
+    const base = await obtenerPuntoBase(tarifas.direccionBase);
+    if (base === null) {
+      km = numeroDesdeInput(kmCrudo);
+    } else {
+      const dist = await calcularDistanciaKm(base, destino);
+      km = dist.ok
+        ? Math.round(dist.km * 100) / 100
+        : numeroDesdeInput(kmCrudo);
+    }
+  } else {
+    km = numeroDesdeInput(kmCrudo);
+  }
+
+  // Gate final con el schema completo (cliente + dirección + km ya resuelto).
+  const campos = cotizacionSaveSchema.safeParse({ clienteId, direccion, km });
+  if (!campos.success) {
+    redirect(
+      urlConResultado(RUTA_ENVIOS, {
+        error: "datos-invalidos",
+        tel: echoTelefono(telefono),
+        direccion,
+        km: kmCrudo.slice(0, 16),
       }),
     );
   }
 
   // km redondeado a 2 decimales (la columna es numeric(8,2)) y costo con la
   // fórmula firmada sobre las tarifas vigentes.
-  const km = Math.round(campos.data.km * 100) / 100;
-  const costo = calcularCostoEnvio(km, tarifas.precioKm, tarifas.cargoBase);
+  const kmRedondeado = Math.round(campos.data.km * 100) / 100;
+  const costo = calcularCostoEnvio(
+    kmRedondeado,
+    tarifas.precioKm,
+    tarifas.cargoBase,
+  );
 
   let fallo: string | null = null;
   try {
     await crearCotizacion({
       clienteId: campos.data.clienteId,
       direccion: campos.data.direccion,
-      km,
+      km: kmRedondeado,
       costo,
     });
   } catch (error) {
