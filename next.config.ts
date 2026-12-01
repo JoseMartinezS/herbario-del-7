@@ -27,7 +27,12 @@ const contentSecurityPolicy = [
   // (falso positivo encontrado en el smoke del 7-nov; contrato fijado en
   // tests/e2e/security.spec.ts). blob: solo existe dentro de la propia
   // pestaña: no es una puerta para terceros.
-  "img-src 'self' data: blob:",
+  // Fase C (envíos): los tiles del mapa Leaflet de la cotización salen de
+  // tile.openstreetmap.org (un solo host, sin subdominios — coincide 1:1 con
+  // la URL del tileLayer). La clave de OpenRouteService NO viaja al cliente:
+  // la geocodificación y el ruteo corren en el server; el mapa solo pinta
+  // coordenadas y los tiles de OSM.
+  "img-src 'self' data: blob: https://tile.openstreetmap.org",
   // Fraunces e Inter se cargan con next/font → self-hosted en
   // /_next/static/media (mismo origen).
   "font-src 'self' data:",
