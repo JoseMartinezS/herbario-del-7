@@ -120,6 +120,9 @@ export default function MapaCotizacion({
   const contenedorRef = useRef<HTMLDivElement | null>(null);
   const mapaRef = useRef<LeafletMap | null>(null);
   const capaRef = useRef<LayerGroup | null>(null);
+  // Clave del "conjunto de puntos" (base + candidatos): solo se re-encuadra
+  // cuando cambia, para que arrastrar el pin NO dispare un re-zoom.
+  const ultimoAjusteRef = useRef<string | null>(null);
 
   // Callbacks en refs: el handler de "click" del mapa se registra UNA vez
   // (al crear el mapa) y debe leer la versión más fresca de los callbacks.
@@ -244,13 +247,23 @@ export default function MapaCotizacion({
         marcador.addTo(capa);
       }
 
-      // Ajustar la vista al conjunto (base + candidatos + entrega) SOLO
-      // cuando cambia el conjunto de puntos: al arrastrar no se re-encuadra.
-      if (puntos.length > 0) {
-        mapa.fitBounds(
-          puntos.map((p) => [p.lat, p.lon] as [number, number]),
-          { padding: [32, 32], maxZoom: 17 },
-        );
+      // Encuadrar la vista solo cuando cambia el CONJUNTO (base + candidatos),
+      // no al arrastrar/tocar: el pin no debe disparar un re-zoom. Un solo
+      // punto (solo la base, en modo manual) se centra con un zoom de ciudad
+      // (un fitBounds degenerado saltaría al zoom máximo).
+      const ajusteKey = `${base?.lon ?? ""},${base?.lat ?? ""}|${pines
+        .map((p) => `${p.indice}:${p.lon},${p.lat}`)
+        .join(";")}`;
+      if (ultimoAjusteRef.current !== ajusteKey) {
+        ultimoAjusteRef.current = ajusteKey;
+        if (puntos.length === 1) {
+          mapa.setView([puntos[0].lat, puntos[0].lon], 14);
+        } else if (puntos.length > 1) {
+          mapa.fitBounds(
+            puntos.map((p) => [p.lat, p.lon] as [number, number]),
+            { padding: [32, 32], maxZoom: 17 },
+          );
+        }
       }
     })();
 
