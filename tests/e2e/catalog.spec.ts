@@ -84,6 +84,89 @@ test.describe("Catálogo", () => {
   });
 });
 
+test.describe("Buscador del catálogo", () => {
+  test("busca un término del seed y muestra los resultados esperados", async ({
+    page,
+  }) => {
+    await page.goto("/catalogo");
+    await page
+      .getByRole("searchbox", { name: "Buscar en el catálogo" })
+      .fill("copal");
+    await page.getByRole("button", { name: "Buscar", exact: true }).click();
+
+    await expect(page).toHaveURL(/\/catalogo\?q=copal$/);
+    await expect(page.locator(TARJETA_PRODUCTO)).toHaveCount(1);
+    await expect(
+      page.getByRole("link", {
+        name: "Ver detalles de Copal para Sahumerio",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("1 producto para «copal»", { exact: true }),
+    ).toBeVisible();
+  });
+
+  test("los chips preservan q y recomputan sus conteos", async ({ page }) => {
+    await page.goto("/catalogo?q=copal");
+    const chip = page.getByRole("link", {
+      name: "Sahumerios e Inciensos 1",
+      exact: true,
+    });
+    await chip.click();
+
+    await expect(page).toHaveURL(
+      /\/catalogo\?categoria=sahumerios-e-inciensos&q=copal$/,
+    );
+    await expect(
+      page.getByRole("searchbox", { name: "Buscar en el catálogo" }),
+    ).toHaveValue("copal");
+    await expect(page.locator(TARJETA_PRODUCTO)).toHaveCount(1);
+    await expect(
+      page.getByText("1 producto para «copal» en Sahumerios e Inciensos", {
+        exact: true,
+      }),
+    ).toBeVisible();
+  });
+
+  test("con q sirve noindex y canonical; sin q quedan ausentes", async ({
+    page,
+  }) => {
+    await page.goto("/catalogo?q=copal");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/,
+    );
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+      "href",
+      /\/catalogo$/,
+    );
+
+    await page.goto("/catalogo");
+    await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+  });
+
+  test("sin coincidencias ofrece WhatsApp y volver al catálogo completo", async ({
+    page,
+  }) => {
+    await page.goto("/catalogo?q=producto-inexistente");
+
+    await expect(page.locator(TARJETA_PRODUCTO)).toHaveCount(0);
+    await expect(
+      page.getByText(
+        "No encontramos «producto-inexistente» en el mostrador",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Preguntar por WhatsApp", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: "Ver todo el catálogo", exact: true }),
+    ).toHaveAttribute("href", "/catalogo");
+  });
+});
+
 test.describe("Paginación del catálogo", () => {
   test("con una sola página de catálogo no aparece el nav de paginación", async ({
     page,
