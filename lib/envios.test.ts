@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  baseEsDeterminista,
   calcularCostoEnvio,
   calcularDistanciaKm,
   construirQueryGeocodificacion,
@@ -12,6 +13,7 @@ import {
   mapearCandidatosGeocodificacion,
   normalizarTelefono,
   pinesDeCandidatos,
+  resolverPuntoBase,
   SPAN_RECTANGULO_LOCAL_GRADOS,
 } from "./envios";
 
@@ -304,6 +306,110 @@ describe("construirQueryGeocodificacion", () => {
     expect(query).toContain("boundary.rect.max_lon=-100.85");
     expect(query).toContain("boundary.rect.max_lat=27.5");
     expect(query).toContain("size=5");
+  });
+});
+
+/* ============================================================================
+ * Base determinista: preferencia de coordenadas exactas (migración 4)
+ * ==========================================================================*/
+
+describe("baseEsDeterminista", () => {
+  it("devuelve el punto cuando hay coordenadas exactas válidas", () => {
+    expect(
+      baseEsDeterminista({ latBase: 26.9172097, lonBase: -101.4583119 }),
+    ).toEqual({ lon: -101.4583119, lat: 26.9172097 });
+  });
+
+  it("devuelve null si falta lat, lon o ambos", () => {
+    expect(baseEsDeterminista({ latBase: null, lonBase: null })).toBeNull();
+    expect(baseEsDeterminista({ latBase: 26.9, lonBase: null })).toBeNull();
+    expect(baseEsDeterminista({ latBase: null, lonBase: -101.45 })).toBeNull();
+  });
+
+  it("trata coordenadas fuera de rango o no finitas como null", () => {
+    expect(baseEsDeterminista({ latBase: 91, lonBase: -101.45 })).toBeNull();
+    expect(baseEsDeterminista({ latBase: 26.9, lonBase: -181 })).toBeNull();
+    expect(baseEsDeterminista({ latBase: NaN, lonBase: -101.45 })).toBeNull();
+    expect(baseEsDeterminista({ latBase: 26.9, lonBase: Infinity })).toBeNull();
+  });
+});
+
+describe("resolverPuntoBase", () => {
+  const FOCO = { lon: -101.4583119, lat: 26.9172097 };
+
+  it("con coordenadas exactas devuelve el punto y NUNCA llama a fetch", async () => {
+    vi.stubEnv("OPENROUTESERVICE_API_KEY", "clave");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const punto = await resolverPuntoBase(
+      { latBase: 26.9172097, lonBase: -101.4583119, direccionBase: "X" },
+      FOCO,
+    );
+
+    expect(punto).toEqual({ lon: -101.4583119, lat: 26.9172097 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sin coordenadas cae al geocodificador (mock fetch) y devuelve el candidato", async () => {
+    vi.stubEnv("OPENROUTESERVICE_API_KEY", "clave");
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          features: [
+            {
+              geometry: { coordinates: [-101.45, 26.9] },
+              properties: {
+                label: "Calle X 119, Frontera, Coahuila, México",
+                match_type: "exact",
+                accuracy: "point",
+                layer: "address",
+              },
+            },
+          ],
+        }),
+      } as unknown as Response),
+    );
+
+    const punto = await resolverPuntoBase(
+      { latBase: null, lonBase: null, direccionBase: "SinCoords-1" },
+      FOCO,
+    );
+
+    expect(punto).toEqual({ lon: -101.45, lat: 26.9 });
+  });
+
+  it("coordenadas malformadas (fuera de rango) se tratan como null → geocodifica", async () => {
+    vi.stubEnv("OPENROUTESERVICE_API_KEY", "clave");
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        features: [
+          {
+            geometry: { coordinates: [-101.45, 26.9] },
+            properties: {
+              label: "Calle X 119",
+              match_type: "exact",
+              accuracy: "point",
+              layer: "address",
+            },
+          },
+        ],
+      }),
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const punto = await resolverPuntoBase(
+      { latBase: 999, lonBase: -101.45, direccionBase: "MalFormada-1" },
+      FOCO,
+    );
+
+    expect(punto).toEqual({ lon: -101.45, lat: 26.9 });
+    expect(fetchMock).toHaveBeenCalled();
   });
 });
 
