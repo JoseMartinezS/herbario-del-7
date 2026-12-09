@@ -147,7 +147,7 @@ function EtiquetaGrupo({
   children: ReactNode;
 }) {
   return (
-    <span id={id} className="text-xs font-semibold text-green-800/60">
+    <span id={id} className="text-xs font-semibold text-green-800/75">
       {children}
     </span>
   );
@@ -243,16 +243,18 @@ export default async function AdminPage({
         </h1>
         {user.email != null ? (
           <span
-            className="hidden text-sm text-green-800/55 sm:inline"
+            className="hidden text-sm text-green-800/75 sm:inline"
             translate="no"
           >
             {user.email}
           </span>
         ) : null}
+        {" "}
+        <AdminNav seccion="catalogo" />
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <Link
             href="/admin/productos/nuevo"
-            className="inline-flex items-center justify-center rounded-full bg-terracotta-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-700"
+            className="inline-flex items-center justify-center rounded-full bg-terracotta-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-800"
           >
             Nuevo producto
           </Link>
@@ -266,10 +268,6 @@ export default async function AdminPage({
           </form>
         </div>
       </header>
-
-      <div className="mt-4">
-        <AdminNav seccion="catalogo" />
-      </div>
 
       {/* Banner ?ok= (feedback tras guardar) — debajo del header compacto. */}
       {mensajeOk !== null ? (
@@ -313,7 +311,7 @@ export default async function AdminPage({
           </p>
           <Link
             href="/admin/productos/nuevo"
-            className="mt-5 inline-flex items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700"
+            className="mt-5 inline-flex items-center justify-center rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800"
           >
             Crear el primer producto
           </Link>
@@ -361,7 +359,7 @@ export default async function AdminPage({
                   <>
                     <span
                       aria-hidden="true"
-                      className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-terracotta-600 px-1.5 text-xs font-bold leading-none text-white"
+                      className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-terracotta-700 px-1.5 text-xs font-bold leading-none text-white"
                     >
                       {filtrosActivos}
                     </span>
@@ -394,7 +392,7 @@ export default async function AdminPage({
                     enterKeyHint="search"
                     placeholder="Buscar por nombre o palabra…"
                     defaultValue={filtros.search}
-                    className="min-w-0 flex-1 rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                    className="min-w-0 flex-1 rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
                   />
                   {filtros.status !== "todos" ? (
                     <input type="hidden" name="estado" value={filtros.status} />
@@ -570,7 +568,7 @@ export default async function AdminPage({
                           </div>
                           <p className="text-xs text-green-800/70 sm:text-sm">
                             {nombreDeCategoria(categorias, product.category)}
-                            <span className="text-green-800/50"> · #{product.position}</span>
+                            <span className="text-green-800/75"> · #{product.position}</span>
                           </p>
                           <div className="flex flex-wrap items-center gap-2">
                             {product.status === "published" ? (
@@ -587,7 +585,7 @@ export default async function AdminPage({
                                 ${product.price} MXN
                               </span>
                             ) : (
-                              <span className="text-sm text-green-800/50">
+                              <span className="text-sm text-green-800/75">
                                 —
                                 <span className="sr-only">
                                   {" "}

@@ -52,10 +52,10 @@ function primerParametro(
 }
 
 const CLASE_INPUT =
-  "w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600";
+  "w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600";
 
 const CLASE_BOTON_PRIMARIO =
-  "inline-flex w-full items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 sm:w-auto";
+  "inline-flex w-full items-center justify-center rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800 sm:w-auto";
 
 export default async function EnviosPage({
   searchParams,
@@ -345,7 +345,7 @@ export default async function EnviosPage({
                   maxLength={NOTAS_CLIENTE_MAX}
                   placeholder="Referencias del barrio para el repartidor."
                   defaultValue={huboError ? eco.notas : ""}
-                  className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                  className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
                 />
               </div>
 

@@ -20,12 +20,12 @@ const SECCIONES = [
 export type SeccionAdminNav = (typeof SECCIONES)[number]["seccion"];
 
 const CLASE_CHIP =
-  "inline-flex min-w-0 touch-manipulation items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm transition-colors";
+  "inline-flex min-w-0 touch-manipulation items-center gap-1.5 rounded-full border px-4 py-2.5 text-sm font-semibold transition-colors";
 
 function claseChip(activo: boolean): string {
   return activo
-    ? `${CLASE_CHIP} border-green-700 bg-green-700 font-semibold text-white`
-    : `${CLASE_CHIP} border-sand bg-white font-medium text-green-800 hover:border-gold-400 hover:bg-gold-50`;
+    ? `${CLASE_CHIP} border-green-700 bg-green-700 text-white`
+    : `${CLASE_CHIP} border-sand bg-white text-green-800 hover:border-gold-400 hover:bg-gold-50`;
 }
 
 export default function AdminNav({ seccion }: { seccion?: SeccionAdminNav }) {

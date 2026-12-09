@@ -82,7 +82,8 @@ export default function UbicacionPage() {
                   </h3>
                   <a
                     href={`tel:${BUSINESS.phone.tel}`}
-                    className="mt-1 flex items-center gap-2.5 text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
+                    aria-label={`Llamar al ${BUSINESS.phone.display}`}
+                    className="mt-1 flex min-h-[44px] items-center gap-2.5 text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
                   >
                     <IconPhone className="h-5 w-5 shrink-0 text-terracotta-600" />
                     {BUSINESS.phone.display}
@@ -96,7 +97,8 @@ export default function UbicacionPage() {
                     href={BUSINESS.whatsapp.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-1 flex items-center gap-2.5 text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
+                    aria-label={`Escribir por WhatsApp al ${BUSINESS.whatsapp.display}`}
+                    className="mt-1 flex min-h-[44px] items-center gap-2.5 text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
                   >
                     <IconWhatsApp className="h-5 w-5 shrink-0 text-terracotta-600" />
                     {BUSINESS.whatsapp.display}

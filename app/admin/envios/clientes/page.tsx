@@ -88,7 +88,7 @@ export default async function ClientesPage({
         <h1 className="font-display text-2xl font-semibold tracking-tight text-balance text-green-800 sm:text-3xl">
           Clientes
         </h1>
-        <p className="text-sm text-green-800/60">
+        <p className="text-sm text-green-800/75">
           {falloCarga
             ? "—"
             : `${clientes.length} ${clientes.length === 1 ? "cliente" : "clientes"}`}
@@ -144,7 +144,7 @@ export default async function ClientesPage({
           </p>
           <Link
             href="/admin/envios"
-            className="mt-5 inline-flex items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700"
+            className="mt-5 inline-flex items-center justify-center rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800"
           >
             Ir a cotizar
           </Link>
@@ -169,7 +169,7 @@ export default async function ClientesPage({
               enterKeyHint="search"
               placeholder="Buscar por nombre…"
               defaultValue={q}
-              className="min-w-0 flex-1 rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+              className="min-w-0 flex-1 rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
             />
             <button
               type="submit"

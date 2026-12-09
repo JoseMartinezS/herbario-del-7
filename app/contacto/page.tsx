@@ -95,21 +95,27 @@ export default function ContactoPage() {
                             href={href}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="mt-1 inline-block text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
+                            aria-label={
+                              href.includes("wa.me")
+                                ? `Escribir por WhatsApp al ${value}`
+                                : undefined
+                            }
+                            className="mt-1 inline-flex min-h-[44px] items-center text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
                           >
                             {value}
                           </a>
                         ) : href.startsWith("/") ? (
                           <Link
                             href={href}
-                            className="mt-1 inline-block text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
+                            className="mt-1 inline-flex min-h-[44px] items-center text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
                           >
                             {value}
                           </Link>
                         ) : (
                           <a
                             href={href}
-                            className="mt-1 inline-block text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
+                            aria-label={`Llamar al ${value}`}
+                            className="mt-1 inline-flex min-h-[44px] items-center text-base font-semibold text-green-800 underline-offset-4 transition-colors hover:text-green-700 hover:underline"
                           >
                             {value}
                           </a>

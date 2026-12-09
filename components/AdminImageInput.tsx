@@ -107,6 +107,17 @@ export default function AdminImageInput({
   const mensajeError = errorLocal ?? error ?? null;
   const inputId = "foto-producto";
 
+  // Cuando el padre valida al guardar y la foto falta, el foco se queda
+  // en el boton de enviar: sin esto, un dueno con lector de pantalla
+  // no sabe donde mirar y uno con vista normal tampoco. Al aparecer el
+  // error, el foco pasa al control real (el input de archivo sr-only,
+  // que es el foco correcto: teclado y lectores lo anuncian).
+  useEffect(() => {
+    if (mensajeError !== null) {
+      inputRef.current?.focus();
+    }
+  }, [mensajeError]);
+
   return (
     <div className="flex flex-col gap-2">
       <label
@@ -144,15 +155,10 @@ export default function AdminImageInput({
         </div>
 
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label
-            htmlFor={inputId}
-            className="inline-flex w-fit cursor-pointer items-center justify-center gap-2 rounded-full border border-green-300 bg-transparent px-4 py-2 text-sm font-semibold text-green-800 transition-colors hover:border-green-400 hover:bg-green-50"
-          >
-            <IconCamera className="h-4 w-4" />
-            {file !== null || currentImage !== undefined
-              ? "Cambiar la foto"
-              : "Elegir foto"}
-          </label>
+          {/* El input va ANTES del label: asi el anillo de focus-visible del
+              control (sr-only, invisible de facto) se refleja en el label con
+              peer-focus-visible — sin esto, navegar con teclado "desaparece"
+              al llegar a la foto (WCAG 2.4.7). */}
           <input
             ref={inputRef}
             id={inputId}
@@ -162,8 +168,17 @@ export default function AdminImageInput({
             disabled={preparando}
             aria-invalid={mensajeError !== null}
             aria-describedby={mensajeError !== null ? `${inputId}-error` : undefined}
-            className="sr-only"
+            className="peer sr-only"
           />
+          <label
+            htmlFor={inputId}
+            className="inline-flex w-fit cursor-pointer items-center justify-center gap-2 rounded-full border border-green-300 bg-transparent px-4 py-2 text-sm font-semibold text-green-800 transition-colors hover:border-green-400 hover:bg-green-50 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta-600"
+          >
+            <IconCamera className="h-4 w-4" />
+            {file !== null || currentImage !== undefined
+              ? "Cambiar la foto"
+              : "Elegir foto"}
+          </label>
           <p className="text-xs leading-relaxed text-green-800/65">
             JPG, PNG, WebP o SVG. Se comprime sola para que el sitio cargue
             rápido.

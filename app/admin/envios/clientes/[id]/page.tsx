@@ -141,7 +141,7 @@ export default async function EditarClientePage({
                 inputMode="tel"
                 placeholder="866 123 4567"
                 defaultValue={huboError ? eco.telefono : cliente.telefono}
-                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
               />
               <p className="text-xs leading-relaxed text-green-800/65">
                 Queda en 10 dígitos (sin lada). Si cambiás el número, la
@@ -164,7 +164,7 @@ export default async function EditarClientePage({
                 maxLength={NOMBRE_CLIENTE_MAX}
                 autoComplete="off"
                 defaultValue={huboError ? eco.nombre : cliente.nombre}
-                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
               />
             </div>
 
@@ -183,7 +183,7 @@ export default async function EditarClientePage({
                 maxLength={DIRECCION_CLIENTE_MAX}
                 autoComplete="off"
                 defaultValue={huboError ? eco.direccion : cliente.direccion}
-                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
               />
             </div>
 
@@ -201,14 +201,14 @@ export default async function EditarClientePage({
                 maxLength={NOTAS_CLIENTE_MAX}
                 placeholder="Referencias del barrio para el repartidor."
                 defaultValue={huboError ? eco.notas : cliente.notas}
-                className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
               />
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center rounded-full bg-terracotta-600 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 sm:w-auto"
+                className="inline-flex w-full items-center justify-center rounded-full bg-terracotta-700 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800 sm:w-auto"
               >
                 Guardar cambios
               </button>

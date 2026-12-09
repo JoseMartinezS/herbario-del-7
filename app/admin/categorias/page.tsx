@@ -95,7 +95,7 @@ export default async function CategoriasAdminPage({
         <h1 className="font-display text-2xl font-semibold tracking-tight text-balance text-green-800 sm:text-3xl">
           Categorías
         </h1>
-        <p className="text-sm text-green-800/60">
+        <p className="text-sm text-green-800/75">
           {categorias.length}{" "}
           {categorias.length === 1 ? "familia" : "familias"}
         </p>
@@ -176,7 +176,7 @@ export default async function CategoriasAdminPage({
             autoComplete="off"
             placeholder="p. ej. Amuletos y talismanes"
             defaultValue={huboError ? eco.nombre : ""}
-            className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+            className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -193,13 +193,13 @@ export default async function CategoriasAdminPage({
             maxLength={DESCRIPCION_CATEGORIA_MAX}
             placeholder="Una línea para la grilla del inicio."
             defaultValue={huboError ? eco.descripcion : ""}
-            className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+            className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
           />
         </div>
         <div>
           <button
             type="submit"
-            className="inline-flex items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700"
+            className="inline-flex items-center justify-center rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800"
           >
             Crear familia
           </button>
@@ -222,12 +222,12 @@ export default async function CategoriasAdminPage({
                 <h2 className="font-display text-base font-semibold leading-snug text-green-800 sm:text-lg">
                   {categoria.nombre}
                 </h2>
-                <span className="text-xs font-medium text-green-800/50">
+                <span className="text-xs font-medium text-green-800/75">
                   #{categoria.posicion}
                 </span>
               </div>
               <p
-                className="mt-0.5 font-mono text-xs text-green-800/55"
+                className="mt-0.5 font-mono text-xs text-green-800/75"
                 translate="no"
               >
                 {categoria.slug}
@@ -237,7 +237,7 @@ export default async function CategoriasAdminPage({
                   {categoria.descripcion}
                 </p>
               ) : null}
-              <p className="mt-1.5 text-xs font-medium text-green-800/60">
+              <p className="mt-1.5 text-xs font-medium text-green-800/75">
                 {conteo === null ? "" : textoDeConteo(conteo.publicados, conteo.retirados)}
               </p>
 
@@ -275,7 +275,7 @@ export default async function CategoriasAdminPage({
                       />
                       <button
                         type="submit"
-                        className="inline-flex items-center justify-center rounded-full bg-terracotta-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-700"
+                        className="inline-flex items-center justify-center rounded-full bg-terracotta-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-800"
                       >
                         Eliminar familia
                       </button>

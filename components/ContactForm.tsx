@@ -34,7 +34,7 @@ const contactSchema = z.object({
 type ContactFormValues = z.infer<typeof contactSchema>;
 
 function fieldClass(hasError: boolean): string {
-  return `w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-green-900 placeholder:text-green-800/40 transition-colors focus:border-green-600 ${
+  return `w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-green-900 placeholder:text-green-800/70 transition-colors focus:border-green-600 ${
     hasError ? "border-terracotta-600" : "border-sand"
   }`;
 }
@@ -80,6 +80,7 @@ export default function ContactForm() {
             href={BUSINESS.whatsapp.url}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`Escribir por WhatsApp al ${BUSINESS.whatsapp.display}`}
             className="font-semibold text-green-800 underline underline-offset-4"
           >
             {BUSINESS.whatsapp.display}
@@ -141,6 +142,7 @@ export default function ContactForm() {
           inputMode="numeric"
           autoComplete="tel"
           placeholder="10 a 15 dígitos"
+          spellCheck={false}
           {...register("telefono")}
           aria-invalid={errors.telefono ? true : undefined}
           aria-describedby={errors.telefono ? "telefono-error" : undefined}

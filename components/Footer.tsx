@@ -47,7 +47,7 @@ const SOCIAL_LINKS = [
 ] as const;
 
 const contactClass =
-  "flex items-center gap-2.5 rounded-md underline-offset-4 transition-colors hover:text-gold-200 hover:underline";
+  "flex min-h-[44px] items-center gap-2.5 rounded-md py-1 underline-offset-4 transition-colors hover:text-gold-200 hover:underline";
 const contactIconClass = "h-4.5 w-4.5 shrink-0 text-gold-300";
 
 export default function Footer() {

@@ -53,7 +53,7 @@ const FLECHA_HABIL =
 /** Flecha en el borde: sin href no hay link — un span mudo que
  *  preserva el layout y anuncia que no hay a dónde ir. */
 const FLECHA_INHABIL =
-  `${FLECHA_BASE} cursor-not-allowed select-none border-sand/60 bg-transparent font-semibold text-green-800/40`;
+  `${FLECHA_BASE} cursor-not-allowed select-none border-sand/60 bg-transparent font-semibold text-green-800/75`;
 
 interface PaginacionProps {
   /** Página que se está viendo (ya acotada por `paginar`). */
@@ -101,7 +101,7 @@ export default function Paginacion({
         {paginas.map((pagina, indice) =>
           pagina === SALTO_PAGINAS ? (
             <li key={`salto-${indice}`} aria-hidden="true">
-              <span className="px-1 text-sm text-green-800/40">…</span>
+              <span className="px-1 text-sm text-green-800/75">…</span>
             </li>
           ) : (
             <li key={pagina}>

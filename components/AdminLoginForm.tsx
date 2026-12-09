@@ -28,7 +28,7 @@ const loginSchema = z.object({
 type LoginFormValues = z.infer<typeof loginSchema>;
 
 function fieldClass(hasError: boolean): string {
-  return `w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-green-900 placeholder:text-green-800/40 transition-colors focus:border-green-600 ${
+  return `w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-green-900 placeholder:text-green-800/70 transition-colors focus:border-green-600 ${
     hasError ? "border-terracotta-600" : "border-sand"
   }`;
 }
@@ -149,7 +149,7 @@ export default function AdminLoginForm({
         type="submit"
         disabled={isSubmitting}
         aria-busy={isSubmitting}
-        className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-terracotta-600 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 disabled:cursor-not-allowed disabled:opacity-70"
+        className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-terracotta-700 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800 disabled:cursor-not-allowed disabled:opacity-70"
       >
         {isSubmitting ? (
           <>

@@ -136,7 +136,7 @@ export default async function EditarCategoriaPage({
                 autoComplete="off"
                 placeholder="p. ej. Amuletos y talismanes"
                 defaultValue={huboError ? eco.nombre : categoria.nombre}
-                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
               />
             </div>
 
@@ -156,7 +156,7 @@ export default async function EditarCategoriaPage({
                 defaultValue={
                   huboError ? eco.descripcion : categoria.descripcion
                 }
-                className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+                className="w-full resize-y rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
               />
             </div>
 
@@ -200,7 +200,7 @@ export default async function EditarCategoriaPage({
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
               <button
                 type="submit"
-                className="inline-flex w-full items-center justify-center rounded-full bg-terracotta-600 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 sm:w-auto"
+                className="inline-flex w-full items-center justify-center rounded-full bg-terracotta-700 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800 sm:w-auto"
               >
                 Guardar cambios
               </button>
