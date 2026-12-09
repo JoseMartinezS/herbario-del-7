@@ -86,7 +86,7 @@ type AdminProductFormProps =
   | { mode: "edit"; product: AdminProduct; categorias: readonly Categoria[] };
 
 function fieldClass(hasError: boolean): string {
-  return `w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-green-900 placeholder:text-green-800/40 transition-colors focus:border-green-600 ${
+  return `w-full rounded-md border bg-white px-3.5 py-2.5 text-base text-green-900 placeholder:text-green-800/70 transition-colors focus:border-green-600 ${
     hasError ? "border-terracotta-600" : "border-sand"
   }`;
 }
@@ -116,7 +116,7 @@ export default function AdminProductForm(props: AdminProductFormProps) {
     register,
     handleSubmit,
     watch,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: isEdit
@@ -147,6 +147,25 @@ export default function AdminProductForm(props: AdminProductFormProps) {
       errorRef.current?.focus();
     }
   }, [serverError]);
+
+  // Guardia de cambios sin guardar: si el dueño abandona la ficha con
+  // ediciones en vuelo (o una foto recién elegida), el navegador pregunta
+  // antes de perderlas. Las actions redirigen con navegación de Next al
+  // guardar, que no dispara beforeunload, así que esto no molesta al flujo
+  // normal: solo atrapa el cierre de pestaña y el "atrás" accidental.
+  useEffect(() => {
+    function avisarSalida(event: BeforeUnloadEvent): void {
+      // Los dos gestos que los navegadores modernos exigen para mostrar
+      // el aviso nativo (returnValue está deprecado pero Chrome lo pide).
+      event.preventDefault();
+      event.returnValue = "";
+    }
+    if (!isDirty && imageFile === null) {
+      return;
+    }
+    window.addEventListener("beforeunload", avisarSalida);
+    return () => window.removeEventListener("beforeunload", avisarSalida);
+  }, [isDirty, imageFile]);
 
   const nameValue = watch("name");
   const shortDescriptionLength = watch("shortDescription").length;
@@ -235,6 +254,8 @@ export default function AdminProductForm(props: AdminProductFormProps) {
           id="name"
           type="text"
           autoComplete="off"
+          required
+          aria-required="true"
           placeholder="p. ej. Veladoras de Parafina"
           {...register("name")}
           aria-invalid={errors.name ? true : undefined}
@@ -271,6 +292,8 @@ export default function AdminProductForm(props: AdminProductFormProps) {
         </label>
         <select
           id="category"
+          required
+          aria-required="true"
           {...register("category")}
           aria-invalid={errors.category ? true : undefined}
           aria-describedby={errors.category ? "category-error" : undefined}
@@ -339,6 +362,8 @@ export default function AdminProductForm(props: AdminProductFormProps) {
         <textarea
           id="shortDescription"
           rows={2}
+          required
+          aria-required="true"
           placeholder="Una línea para la tarjeta del catálogo."
           {...register("shortDescription")}
           aria-invalid={errors.shortDescription ? true : undefined}
@@ -364,7 +389,7 @@ export default function AdminProductForm(props: AdminProductFormProps) {
           className={`self-end text-xs font-medium ${
             shortDescriptionLength > 140
               ? "text-terracotta-800"
-              : "text-green-800/60"
+              : "text-green-800/75"
           }`}
         >
           {shortDescriptionLength}/140
@@ -381,6 +406,8 @@ export default function AdminProductForm(props: AdminProductFormProps) {
         <textarea
           id="description"
           rows={6}
+          required
+          aria-required="true"
           placeholder={"Qué es, para qué se usa, cómo se presenta.\n\nUna línea en blanco y un segundo párrafo de cierre."}
           {...register("description")}
           aria-invalid={errors.description ? true : undefined}
@@ -428,7 +455,7 @@ export default function AdminProductForm(props: AdminProductFormProps) {
             {...register("featured")}
           />
           <span className="absolute inset-0 rounded-full border border-sand bg-cream-dark transition-colors peer-checked:border-green-600 peer-checked:bg-green-600 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta-600" />
-          <span className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5" />
+          <span className="absolute left-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform motion-reduce:transition-none peer-checked:translate-x-5" />
         </span>
       </label>
 
@@ -456,7 +483,7 @@ export default function AdminProductForm(props: AdminProductFormProps) {
                 className="peer sr-only"
                 {...register("status")}
               />
-              <span className="flex items-center justify-center rounded-full border border-sand bg-white px-4 py-2.5 text-sm font-semibold text-green-800 transition-colors peer-checked:border-terracotta-600 peer-checked:bg-terracotta-600 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta-600">
+              <span className="flex items-center justify-center rounded-full border border-sand bg-white px-4 py-2.5 text-sm font-semibold text-green-800 transition-colors peer-checked:border-terracotta-600 peer-checked:bg-terracotta-700 peer-checked:text-white peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta-600">
                 Retirado
               </span>
             </label>
@@ -506,7 +533,7 @@ export default function AdminProductForm(props: AdminProductFormProps) {
           type="submit"
           disabled={isSubmitting}
           aria-busy={isSubmitting}
-          className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-terracotta-600 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
+          className="inline-flex w-full items-center justify-center gap-2.5 rounded-full bg-terracotta-700 px-6 py-3.5 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800 disabled:cursor-not-allowed disabled:opacity-70 sm:w-auto"
         >
           {isSubmitting ? (
             <>

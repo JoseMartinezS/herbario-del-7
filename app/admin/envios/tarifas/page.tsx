@@ -198,7 +198,7 @@ export default async function TarifasPage({
               defaultValue={
                 huboError ? eco.direccionBase : tarifas.direccionBase
               }
-              className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+              className="w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
             />
             <p className="text-xs leading-relaxed text-green-800/65">
               El punto de partida de cada viaje: de acá se miden los
@@ -214,7 +214,7 @@ export default async function TarifasPage({
           <div>
             <button
               type="submit"
-              className="inline-flex items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700"
+              className="inline-flex items-center justify-center rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800"
             >
               Guardar tarifas
             </button>

@@ -104,4 +104,12 @@
     outline: 2px solid var(--color-terracotta-600);
     outline-offset: 2px;
   }
+
+  /* El salto "Saltar al contenido" apunta a #contenido, pero el header
+     es sticky (64px m-o-vil, 72px desktop): sin margen de scroll el ancla
+     queda debajo del header y el foco queda tapado (WCAG 2.4.1). El
+     5.5rem cubre ambos altos + aire. */
+  #contenido {
+    scroll-margin-top: 5.5rem;
+  }
 }

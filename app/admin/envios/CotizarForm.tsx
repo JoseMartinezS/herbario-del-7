@@ -35,10 +35,10 @@ interface CotizarFormProps {
 }
 
 const CLASE_INPUT =
-  "w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600";
+  "w-full rounded-md border border-sand bg-white px-3.5 py-2.5 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600";
 
 const CLASE_BOTON_PRIMARIO =
-  "inline-flex w-full items-center justify-center gap-2 rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto";
+  "inline-flex w-full items-center justify-center gap-2 rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto";
 
 const CLASE_BOTON_SECUNDARIO =
   "inline-flex w-full items-center justify-center gap-2 rounded-full border border-green-300 bg-transparent px-6 py-3 text-base font-semibold text-green-800 transition-colors hover:border-green-400 hover:bg-green-50 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto";
@@ -248,7 +248,7 @@ export default function CotizarForm({
             "Buscar en el mapa"
           )}
         </button>
-        <p className="text-xs leading-relaxed text-green-800/60">
+        <p className="text-xs leading-relaxed text-green-800/75">
           El mapa muestra dónde aterrizó la dirección. Tocá un resultado o el
           mapa, y arrastrá el punto para corregirlo.
         </p>
@@ -387,7 +387,7 @@ export default function CotizarForm({
       </div>
 
       {kmInvalido ? null : sinOrigen ? (
-        <p className="text-xs leading-relaxed text-green-800/60">
+        <p className="text-xs leading-relaxed text-green-800/75">
           Para guardar necesitás un punto en el mapa o los kilómetros a mano.
         </p>
       ) : null}

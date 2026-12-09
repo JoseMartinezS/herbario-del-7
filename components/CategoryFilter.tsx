@@ -45,7 +45,7 @@ const CHIP_IDLE =
 /** Conteo pequeño alineado (tabular para que las cifras no bailen). */
 function ChipCount({ count }: { count: number }) {
   return (
-    <span className="text-xs font-semibold leading-none tabular-nums opacity-70">
+    <span className="text-xs font-semibold leading-none tabular-nums">
       {count}
     </span>
   );

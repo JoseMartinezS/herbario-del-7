@@ -201,7 +201,7 @@ export default async function CatalogoPage({
             enterKeyHint="search"
             placeholder="Buscar en el mostrador…"
             defaultValue={query}
-            className="h-10 min-w-0 flex-1 rounded-full border border-sand bg-white px-4 text-base text-green-900 transition-colors placeholder:text-green-800/40 focus:border-green-600"
+            className="h-10 min-w-0 flex-1 rounded-full border border-sand bg-white px-4 text-base text-green-900 transition-colors placeholder:text-green-800/70 focus:border-green-600"
           />
           {active ? (
             <input type="hidden" name="categoria" value={active} />

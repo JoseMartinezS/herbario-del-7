@@ -157,6 +157,12 @@ export default function MapaCotizacion({
         // El mapa vive dentro de un formulario: el scroll de la rueda no debe
         // secuestrar el scroll de la página (en el celular va el pinch).
         scrollWheelZoom: false,
+        // Con "reduce motion" activo, los vuelos de zoom/fade de Leaflet son
+        // puro movimiento decorativo (WCAG 2.3.3): se apagan de raíz.
+        ...(typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? { zoomAnimation: false, fadeAnimation: false }
+          : {}),
       });
       L.tileLayer(TILE_URL, {
         attribution: TILE_ATTRIBUTION,

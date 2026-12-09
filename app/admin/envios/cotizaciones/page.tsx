@@ -75,7 +75,7 @@ function badgeEstado(estado: EstadoCotizacion): {
       return {
         label: ETIQUETA_ESTADO.pendiente,
         className:
-          "rounded-full bg-terracotta-600 px-2 py-0.5 text-xs font-semibold text-white",
+          "rounded-full bg-terracotta-700 px-2 py-0.5 text-xs font-semibold text-white",
       };
     case "entregado":
       return {
@@ -87,7 +87,7 @@ function badgeEstado(estado: EstadoCotizacion): {
       return {
         label: ETIQUETA_ESTADO.cancelado,
         className:
-          "rounded-full border border-sand bg-cream-dark px-2 py-0.5 text-xs font-medium text-green-800/60",
+          "rounded-full border border-sand bg-cream-dark px-2 py-0.5 text-xs font-medium text-green-800/75",
       };
   }
 }
@@ -156,7 +156,7 @@ export default async function CotizacionesPage({
         <h1 className="font-display text-2xl font-semibold tracking-tight text-balance text-green-800 sm:text-3xl">
           Cotizaciones
         </h1>
-        <p className="text-sm text-green-800/60">
+        <p className="text-sm text-green-800/75">
           {cotizaciones === null
             ? "—"
             : `${cotizaciones.length} ${
@@ -188,7 +188,7 @@ export default async function CotizacionesPage({
 
       {/* Chips de estado (Pendientes = default, la vista de entrada). */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-green-800/60">Estado</span>
+        <span className="text-xs font-semibold text-green-800/75">Estado</span>
         {OPCIONES_ESTADO.map((opcion) => (
           <Link
             key={opcion.valor}
@@ -229,7 +229,7 @@ export default async function CotizacionesPage({
           </p>
           <Link
             href="/admin/envios"
-            className="mt-5 inline-flex items-center justify-center rounded-full bg-terracotta-600 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-700"
+            className="mt-5 inline-flex items-center justify-center rounded-full bg-terracotta-700 px-6 py-3 text-base font-semibold text-white shadow-md transition-colors hover:bg-terracotta-800"
           >
             Ir a cotizar
           </Link>
@@ -246,7 +246,7 @@ export default async function CotizacionesPage({
                 >
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={badge.className}>{badge.label}</span>
-                    <span className="text-xs text-green-800/50">
+                    <span className="text-xs text-green-800/75">
                       {formatoFecha(cotizacion.createdAt)}
                     </span>
                   </div>
@@ -262,7 +262,7 @@ export default async function CotizacionesPage({
                     </span>
                   </p>
                   {cotizacion.entregadoAt !== null ? (
-                    <p className="mt-1 text-xs text-green-800/55">
+                    <p className="mt-1 text-xs text-green-800/75">
                       Entregado el {formatoFecha(cotizacion.entregadoAt)}
                     </p>
                   ) : null}
@@ -332,7 +332,7 @@ export default async function CotizacionesPage({
                               />
                               <button
                                 type="submit"
-                                className="inline-flex items-center justify-center rounded-full bg-terracotta-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-700"
+                                className="inline-flex items-center justify-center rounded-full bg-terracotta-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-terracotta-800"
                               >
                                 Cancelar envío
                               </button>
